@@ -8,7 +8,7 @@ The repository is maintainer source, not an already-built distribution. Keep the
 
 CI runs the application and release-safety contracts, builds a fresh candidate outside the checkout, verifies its exact manifest, and checks disposable archive extraction. The generated `MANIFEST.sha256`, workspace state, ZIP, and checksum are build outputs, not source files to commit. CI does not establish native acceptance or publish a release.
 
-1. Run `node scripts/verify_life_os_app.mjs .`, `node scripts/verify_assistant_contracts.mjs .`, `node scripts/verify_quickadd_existing_notes.mjs .`, `python3 scripts/verify_shipped_settings.py .`, and `python3 scripts/verify_release_safety.py`.
+1. Run `node scripts/verify_life_os_app.mjs .`, `node scripts/verify_assistant_contracts.mjs .`, `node scripts/verify_quickadd_existing_notes.mjs .`, `node scripts/verify_note_templates.mjs .`, `python3 scripts/verify_shipped_settings.py .`, and `python3 scripts/verify_release_safety.py`.
 2. Choose an explicit version and a fresh output name outside the working vault. Existing destinations and archives are refused.
 3. Build a sanitized local candidate:
 

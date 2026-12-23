@@ -108,7 +108,8 @@ def main():
         check("Assistant context and send gate", False, "Assistant contract verifier missing")
     # each gate below runs on the built copy itself, so a setting lost in the build fails here
     for runner, script, label in [("node", "verify_quickadd_existing_notes.mjs", "QuickAdd keeps existing notes"),
-                                  (sys.executable, "verify_shipped_settings.py", "Shipped settings match the guides")]:
+                                  (sys.executable, "verify_shipped_settings.py", "Shipped settings match the guides"),
+                                  ("node", "verify_note_templates.mjs", "Note templates behave")]:
         gate = os.path.join(root, "scripts", script)
         if os.path.exists(gate):
             r = subprocess.run([runner, gate, root], capture_output=True, text=True)

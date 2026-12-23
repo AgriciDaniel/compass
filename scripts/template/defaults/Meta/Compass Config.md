@@ -63,7 +63,7 @@ questions:
 ```
 
 ## Habits (`habits`)
-Checkbox properties added to every new daily note. Keep 3 to 5 per season. Prefix `habit_`.
+Checkbox properties added to every new daily note. Keep 3 to 5 per season. Prefix `habit_`. An empty list (`habits: []`) means none; the same goes for `questions` and `wheel_areas`.
 
 ## Wheel of life (`wheel_areas`)
 Number properties (1 to 10) added to every new personal retreat note. Rename freely with the `wheel_` prefix; the radar chart labels itself from the key.
@@ -71,7 +71,7 @@ Number properties (1 to 10) added to every new personal retreat note. Rename fre
 ## Folders and prefixes
 | Property | Used by |
 | --- | --- |
-| `daily_folder`, `weekly_folder`, `quarterly_folder`, `retreat_folder`, `projects_folder` | widgets and quick links; must match the Periodic Notes settings |
+| `daily_folder`, `weekly_folder`, `quarterly_folder`, `retreat_folder`, `projects_folder` | dashboard widgets, quick links and the Life OS app only. To move a folder, also change it in Periodic Notes, in the QuickAdd choices, in Templater's folder templates, and in the links and queries inside `Templates/` and `00 Dashboards/`. Keeping the shipped folders is simpler. |
 | `dq_prefix`, `habit_prefix`, `wheel_prefix` | property discovery |
 | `board_done_lanes` | Kanban lanes that count as finished on the Boards dashboard |
 

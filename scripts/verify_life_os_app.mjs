@@ -207,6 +207,10 @@ class Component {
   registerEvent(event) {
     return event;
   }
+
+  registerInterval(id) {
+    return id;
+  }
 }
 
 class ItemView extends Component {
@@ -261,6 +265,15 @@ class TFile {
 
 class Notice {}
 
+// Obsidian sets moment to the app language. In Arabic and others, dates then come out in local digits.
+const clock = {
+  today: "2026-09-09",
+  arabic: false,
+  ticks: [],
+  show: (text) => clock.arabic ? text.replace(/[0-9]/g, (digit) => String.fromCharCode(0x660 + Number(digit))) : text,
+  plain: (text) => text.replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x660)),
+};
+
 try {
   const moduleBox = { exports: {} };
   vm.runInNewContext(
@@ -268,6 +281,7 @@ try {
     {
       module: moduleBox,
       exports: moduleBox.exports,
+      setInterval: (callback) => clock.ticks.push(callback),
       require(id) {
         if (id !== "obsidian") {
           throw new Error(`Unexpected dependency: ${id}`);
@@ -279,8 +293,8 @@ try {
           Notice,
           Plugin,
           TFile,
-          moment: () => {
-            const date = new Date("2026-09-09T12:00:00Z");
+          moment: Object.assign(() => {
+            const date = new Date(`${clock.today}T12:00:00Z`);
             const api = {
               clone: () => {
                 const cloned = new Date(date.getTime());
@@ -293,7 +307,7 @@ try {
                   },
                   format(format) {
                     if (format === "YYYY-MM-DD") {
-                      return cloned.toISOString().slice(0, 10);
+                      return clock.show(cloned.toISOString().slice(0, 10));
                     }
                     if (format === "ddd") {
                       return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][cloned.getUTCDay()];
@@ -304,17 +318,17 @@ try {
               },
               format(format) {
                 const values = {
-                  "YYYY-MM-DD": "2026-09-09",
+                  "YYYY-MM-DD": clock.today,
                   "gggg-[W]ww": "2026-W37",
                   "YYYY-[Q]Q": "2026-Q3",
                   "[Week] ww": "Week 37",
                   "D MMM": "9 Sep",
                 };
-                return values[format] || "2026-09-09";
+                return clock.show(values[format] || clock.today);
               },
             };
             return api;
-          },
+          }, { localeData: () => ({ firstDayOfWeek: () => 1, preparse: clock.plain, postformat: clock.show }) }),
           setIcon: () => {},
         };
       },
@@ -853,6 +867,74 @@ try {
   check("record counters exclude templates and build copies",
     !view.isDomainRecord(new TFile("Templates/Project.md")) &&
     !view.isDomainRecord(new TFile("build/04 Projects/Project.md")));
+  const savedConfig = metadata.get("Meta/Compass Config.md"), savedNote = metadata.get(todayPath);
+  const cardTask = (heading, due) => `## ${heading}\n- [ ] ${heading} card 📅 ${due}`;
+  const boardPath = "06 Writing/Articles/Board.md";
+  fakeFiles.push(new TFile(boardPath));
+  metadata.set(boardPath, { "kanban-plugin": "board" });
+  fileContents.set(boardPath, [cardTask("Drafting", "2026-09-01"), cardTask("Published", "2026-09-01"), cardTask("Shipped", "2026-09-01")].join("\n"));
+  listItems.set(boardPath, [taskItem(" ", 1), taskItem(" ", 3), taskItem(" ", 5)]);
+  const boardTasks = async (lanes) => {
+    metadata.set("Meta/Compass Config.md", { ...savedConfig, ...(lanes ? { board_done_lanes: lanes } : {}) });
+    return (await view.loadTaskSnapshot()).tasks.filter((task) => task.path === boardPath).map((task) => task.text).join();
+  };
+  check("cards in finished lanes are not open tasks", await boardTasks() === "Drafting card,Shipped card", await boardTasks());
+  check("finished lanes follow board_done_lanes", await boardTasks("Shipped, done") === "Drafting card,Published card", await boardTasks("Shipped, done"));
+  fakeFiles.pop();
+
+  metadata.set("Meta/Compass Config.md", { dq_prefix: "q_", habit_prefix: "h_", wheel_prefix: "w_" });
+  check("labels drop the prefixes set in Compass Config",
+    ["q_focus", "h_long_walk", "w_health"].map((key) => view.formatPropertyLabel(key)).join() === "Focus,Long Walk,Health",
+    view.formatPropertyLabel("q_focus"));
+  metadata.set("Meta/Compass Config.md", { questions: [{ key: "dq_goals", text: "Goals?" }], habits: ["habit_a", "habit_b"] });
+  metadata.set(todayPath, { dq_goals: null, habit_a: false, habit_b: false });
+  check("a new note does not count its default habits as recorded",
+    view.getTodayData().habitRecorded === 0 && view.summarizeDailyProperties(metadata.get(todayPath), ["dq_goals"], ["habit_a", "habit_b"]).recorded === 0);
+  metadata.set(todayPath, { dq_goals: null, habit_a: true, habit_b: false });
+  check("an unchecked habit counts once the note is in use",
+    view.getTodayData().habitRecorded === 2 && view.summarizeDailyProperties(metadata.get(todayPath), ["dq_goals"], ["habit_a", "habit_b"]).recorded === 2);
+
+  metadata.set("Meta/Compass Config.md", savedConfig);
+  metadata.set(todayPath, { dq_goals: 8, habit_a: true });
+  clock.arabic = true;
+  const arabicScreens = [];
+  for (const screenName of ["home", "today", "plan", "review", "focus"]) {
+    view.activeScreen = screenName;
+    const error = await attempt(() => view.render());
+    if (error) arabicScreens.push(`${screenName}: ${error}`);
+  }
+  check("screens draw when Obsidian shows dates in Arabic digits", !arabicScreens.length, arabicScreens.join(", "));
+  const arabicName = `01 Journal/Daily/${clock.show("2026-09-09")}.md`;
+  const seen = [];
+  for (const name of [todayPath, arabicName]) {
+    const lookupAll = fakeApp.vault.getAbstractFileByPath;
+    fakeApp.vault.getAbstractFileByPath = (wanted) => /Daily/.test(wanted) ? (wanted === name ? new TFile(name) : null) : lookupAll(wanted);
+    const listAll = fakeApp.vault.getMarkdownFiles;
+    fakeApp.vault.getMarkdownFiles = () => [new TFile(name)];
+    metadata.set(name, { dq_goals: 8, habit_a: true });
+    const data = await attempt(() => view.getTodayData()), analytics = await attempt(() => view.getAnalytics());
+    seen.push(data.path === name && data.exists, analytics?.scored === 1);
+    fakeApp.vault.getMarkdownFiles = listAll;
+    fakeApp.vault.getAbstractFileByPath = lookupAll;
+  }
+  check("today's note is found with plain and with Arabic digits in its name", seen.every(Boolean), seen.join());
+  check("tasks are dated correctly in Arabic", (await view.loadTaskSnapshot()).tasks.filter((task) => task.overdue).length === 0);
+  clock.arabic = false;
+
+  let refreshes = 0;
+  const { queueRefresh } = view;
+  view.queueRefresh = () => { refreshes += 1; };
+  view.render();
+  clock.ticks.forEach((tick) => tick());
+  const beforeMidnight = refreshes;
+  clock.today = "2026-09-10";
+  clock.ticks.forEach((tick) => tick());
+  check("the app moves to the new day after midnight", clock.ticks.length > 0 && beforeMidnight === 0 && refreshes === 1, `${clock.ticks.length} timers, ${refreshes} refreshes`);
+  clock.today = "2026-09-09";
+  Object.assign(view, { queueRefresh });
+  metadata.set("Meta/Compass Config.md", savedConfig);
+  metadata.set(todayPath, savedNote);
+
   // One tag rule in five places: both templates, the Projects dashboard, the app and the guide text.
   const tagCases = {
     "Compass 2.0: Launch!": "compass-2-0-launch", "Café Müller": "café-müller", "雨瑶": "雨瑶", "Иван Петров": "иван-петров",

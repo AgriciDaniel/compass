@@ -24,7 +24,7 @@ dv.table(["Project", "Status", "Area", "Quarter", "Due", "Open tasks", "Progress
 
 ## By quarter
 ```dataview
-TABLE WITHOUT ID file.link AS Project, status, area, due
+TABLE rows.file.link AS Project, rows.status AS Status, rows.area AS Area, rows.due AS Due
 FROM "04 Projects"
 WHERE type = "project"
 GROUP BY quarter

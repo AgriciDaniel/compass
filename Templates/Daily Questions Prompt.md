@@ -20,7 +20,7 @@ const cache = app.metadataCache.getFileCache(file) || {};
 const fm = cache.frontmatter || {};
 const cfg = app.metadataCache.getFileCache(app.vault.getAbstractFileByPath("Meta/Compass Config.md"))?.frontmatter || {};
 const HB = cfg.habit_prefix || "habit_";
-const QUESTIONS = Array.isArray(cfg.questions) && cfg.questions.length ? cfg.questions.map(q => typeof q === "string" ? [q, "Did I do my best to " + q.replace(/^dq_/, "").replace(/[_-]+/g, " ") + "?"] : [q.key, q.text]).filter(x => x[0] && x[1]) : FALLBACK;
+const QUESTIONS = Array.isArray(cfg.questions) ? cfg.questions.map(q => typeof q === "string" ? [q, "Did I do my best to " + q.replace(/^dq_/, "").replace(/[_-]+/g, " ") + "?"] : [q.key, q.text]).filter(x => x[0] && x[1]) : FALLBACK;
 const answers = {};
 let cancelled = false;
 for (const [key, q] of QUESTIONS) {

@@ -40,6 +40,12 @@ function normalizeFolder(value, fallback) {
   return normalized || fallback;
 }
 
+// Obsidian sets moment to the app language, and some languages write dates in their own digits.
+// Date maths and comparisons need 0-9; a note's name may have been written either way.
+const plainDigits = (text) => moment.localeData?.()?.preparse?.(text) ?? text;
+const localDigits = (text) => moment.localeData?.()?.postformat?.(text) ?? text;
+const dateText = (format, date = moment()) => plainDigits(date.format(format));
+
 function ratingState(value) {
   if (value === undefined || value === null || value === "") {
     return { state: "missing", value: null };
@@ -66,6 +72,12 @@ function habitState(value) {
     return "unchecked";
   }
   return "invalid";
+}
+
+// The daily template writes false for every habit. Until something is filled in, that is not a record.
+function isUntouched(data, questionKeys, habitKeys) {
+  return questionKeys.every((key) => ratingState(data[key]).state === "missing") &&
+    habitKeys.every((key) => ["missing", "unchecked"].includes(habitState(data[key])));
 }
 
 const CAPTURE_ACTIONS = [
@@ -590,6 +602,10 @@ class LifeOSHomeView extends ItemView {
     this.registerEvent(this.app.vault.on("modify", refresh));
     this.registerEvent(this.app.vault.on("delete", refresh));
     this.registerEvent(this.app.vault.on("rename", refresh));
+    // Without this the app keeps showing yesterday until something in the vault changes.
+    this.registerInterval(setInterval(() => {
+      if (dateText("YYYY-MM-DD") !== this.renderedDay) this.queueRefresh();
+    }, 60000));
     await this.refreshLiveData();
   }
 
@@ -626,6 +642,7 @@ class LifeOSHomeView extends ItemView {
   render(force = false) {
     if (!force && this.activeScreen === "brain" && this.embeddedBrain) return;
     this.closeBrain();
+    this.renderedDay = dateText("YYYY-MM-DD");
     const root = this.contentEl;
     root.empty();
     root.addClass("life-os-home");
@@ -747,7 +764,7 @@ class LifeOSHomeView extends ItemView {
     const config = this.getConfigFrontmatter();
     const paths = this.getConfiguredFolders(config);
     const folder = paths.daily;
-    const today = moment().format("YYYY-MM-DD");
+    const today = dateText("YYYY-MM-DD");
     const end = new Date(`${today}T12:00:00Z`);
     const days = Array.from({ length: this.analyticsDays }, (_, i) => {
       const date = new Date(end);
@@ -759,7 +776,7 @@ class LifeOSHomeView extends ItemView {
     let samples = 0;
     for (const file of this.app.vault.getMarkdownFiles()) {
       if (!file.path.startsWith(`${folder}/`)) continue;
-      const date = file.path.slice(folder.length + 1).replace(/\.md$/, "");
+      const date = plainDigits(file.path.slice(folder.length + 1).replace(/\.md$/, ""));
       const day = byDate.get(date);
       if (!day) continue;
       const data = this.getFrontmatter(file);
@@ -1149,11 +1166,12 @@ class LifeOSHomeView extends ItemView {
   getTodayData() {
     const config = this.getConfigFrontmatter();
     const paths = this.getConfiguredFolders(config);
-    const todayPath = `${paths.daily}/${moment().format("YYYY-MM-DD")}.md`;
+    const todayPath = this.periodPath(paths.daily, dateText("YYYY-MM-DD"));
     const todayFile = this.app.vault.getAbstractFileByPath(todayPath);
     const today = this.getFrontmatter(todayFile);
     const questionConfig = Array.isArray(config.questions) ? config.questions : [];
     const habitConfig = Array.isArray(config.habits) ? config.habits : [];
+    const untouched = isUntouched(today, this.getQuestionKeys(config), this.getHabitKeys(config));
 
     const questions = questionConfig
       .map((question) => {
@@ -1184,7 +1202,7 @@ class LifeOSHomeView extends ItemView {
           key,
           label: this.formatPropertyLabel(key),
           state,
-          recorded: state === "done" || state === "unchecked",
+          recorded: state === "done" || (state === "unchecked" && !untouched),
           complete: state === "done",
           display:
             state === "done"
@@ -1209,10 +1227,13 @@ class LifeOSHomeView extends ItemView {
   }
 
   formatPropertyLabel(key) {
+    const config = this.getConfigFrontmatter();
+    const prefixes = [config.dq_prefix || "dq_", config.habit_prefix || "habit_", config.wheel_prefix || "wheel_"];
+    const prefix = prefixes.find((value) => String(key).startsWith(value)) || "";
     return String(key)
-      .replace(/^(dq|habit|wheel)_/, "")
+      .slice(prefix.length)
       .replace(/[_-]+/g, " ")
-      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+      .replace(/(^|\s)\p{L}/gu, (letter) => letter.toUpperCase());
   }
 
   renderModuleLive(parent) {
@@ -1286,28 +1307,28 @@ class LifeOSHomeView extends ItemView {
         icon: "sun",
         label: "Today",
         period: moment().format("D MMM"),
-        path: `${paths.daily}/${moment().format("YYYY-MM-DD")}.md`,
+        path: this.periodPath(paths.daily, dateText("YYYY-MM-DD")),
         command: "quickadd:choice:lifeos-daily",
       },
       {
         icon: "calendar-range",
         label: "This week",
         period: moment().format("[Week] ww"),
-        path: `${paths.weekly}/${moment().format("gggg-[W]ww")}.md`,
+        path: this.periodPath(paths.weekly, dateText("gggg-[W]ww")),
         command: "quickadd:choice:lifeos-weekly",
       },
       {
         icon: "compass",
         label: "This quarter",
         period: moment().format("YYYY-[Q]Q"),
-        path: `${paths.quarterly}/${moment().format("YYYY-[Q]Q")}.md`,
+        path: this.periodPath(paths.quarterly, dateText("YYYY-[Q]Q")),
         command: "quickadd:choice:lifeos-quarterly",
       },
       {
         icon: "tent-tree",
         label: "Retreat",
         period: moment().format("YYYY-[Q]Q"),
-        path: `${paths.retreats}/${moment().format("YYYY-[Q]Q")} Personal Retreat.md`,
+        path: this.periodPath(paths.retreats, `${dateText("YYYY-[Q]Q")} Personal Retreat`),
         command: "quickadd:choice:lifeos-retreat",
       },
     ];
@@ -1343,7 +1364,7 @@ class LifeOSHomeView extends ItemView {
   }
 
   renderCalendar(parent) {
-    const today = moment().format("YYYY-MM-DD");
+    const today = dateText("YYYY-MM-DD");
     const base = new Date(`${today}T12:00:00Z`);
     const month = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + (this.calendarOffset || 0), 1, 12));
     const section = parent.createEl("section", { cls: "life-os-calendar" });
@@ -1362,7 +1383,7 @@ class LifeOSHomeView extends ItemView {
     for (let i = 0; i < 42; i++) {
       const date = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1 - offset + i, 12));
       const iso = date.toISOString().slice(0, 10);
-      const path = `${folder}/${iso}.md`;
+      const path = this.periodPath(folder, iso);
       const exists = this.fileExists(path);
       const button = grid.createEl("button", { cls: `life-os-calendar-day${exists ? " is-present" : ""}${date.getUTCMonth() !== month.getUTCMonth() ? " is-outside" : ""}`, text: String(date.getUTCDate()), attr: { "aria-label": `${iso}: ${exists ? "Open daily note" : iso === today ? "Create today's note" : "No daily note"}`, ...(iso === today ? { "aria-current": "date" } : {}) } });
       button.type = "button";
@@ -1380,7 +1401,7 @@ class LifeOSHomeView extends ItemView {
     const days = [];
     for (let offset = 6; offset >= 0; offset -= 1) {
       const day = moment().clone().subtract(offset, "days");
-      const path = `${paths.daily}/${day.format("YYYY-MM-DD")}.md`;
+      const path = this.periodPath(paths.daily, dateText("YYYY-MM-DD", day));
       const file = this.app.vault.getAbstractFileByPath(path);
       const raw = this.getFrontmatter(file);
       const excluded = !this.includeExamples && this.isExample(raw);
@@ -1722,8 +1743,9 @@ class LifeOSHomeView extends ItemView {
       (key) => ratingState(data[key]).state === "recorded"
     ).length;
     const habitStates = habitKeys.map((key) => habitState(data[key]));
+    const untouched = isUntouched(data, questionKeys, habitKeys);
     const habitsRecorded = habitStates.filter(
-      (state) => state === "done" || state === "unchecked"
+      (state) => state === "done" || (state === "unchecked" && !untouched)
     ).length;
     return {
       questionsRecorded,
@@ -1757,6 +1779,12 @@ class LifeOSHomeView extends ItemView {
     return [projects, "05 People/", "06 Writing/", "07 Library/"]
       .some((folder) => file.path.startsWith(folder)) &&
       (this.includeExamples || !this.isExample(this.getFrontmatter(file)));
+  }
+
+  // Path of a daily, weekly, quarterly or retreat note, whichever digits its name uses.
+  periodPath(folder, name) {
+    const plain = `${folder}/${name}.md`, local = `${folder}/${localDigits(name)}.md`;
+    return local !== plain && !this.fileExists(plain) && this.fileExists(local) ? local : plain;
   }
 
   fileExists(path) {
@@ -1819,7 +1847,7 @@ class LifeOSHomeView extends ItemView {
           source.endsWith("/") ? file.path.startsWith(source) : file.path === source
         )
       );
-    const today = moment().format("YYYY-MM-DD");
+    const today = dateText("YYYY-MM-DD");
     const tasks = [];
     const exampleFiles = files.filter((file) => this.isExample(this.getFrontmatter(file)));
     const indexFiles = files.filter((file) => !this.isExample(this.getFrontmatter(file)));
@@ -1856,6 +1884,8 @@ class LifeOSHomeView extends ItemView {
           }
         })
       );
+      const doneLanes = String(this.getConfigFrontmatter().board_done_lanes || "Done,Published,Archive")
+        .split(",").map((lane) => lane.trim().toLowerCase());
       let unresolvedStatuses = 0;
       let malformedItems = 0;
       for (const { file, content, listItems, error } of contents) {
@@ -1863,6 +1893,11 @@ class LifeOSHomeView extends ItemView {
           continue;
         }
         const lines = content.split(/\r?\n/);
+        const isBoard = Boolean(this.getFrontmatter(file)["kanban-plugin"]);
+        const laneOf = (index) => {
+          while (index >= 0 && !/^##\s/.test(lines[index])) index -= 1;
+          return index < 0 ? "" : lines[index].replace(/^##\s+/, "").trim().toLowerCase();
+        };
         for (const item of listItems) {
           if (typeof item.task !== "string") {
             continue;
@@ -1879,6 +1914,10 @@ class LifeOSHomeView extends ItemView {
             continue;
           }
           if (status !== "open") {
+            continue;
+          }
+          // A card in a finished lane is done, even though Kanban leaves its box unticked.
+          if (isBoard && doneLanes.includes(laneOf(lineIndex))) {
             continue;
           }
           const task = this.parseTaskLine(
@@ -1945,7 +1984,7 @@ class LifeOSHomeView extends ItemView {
   taskGroup(task) {
     if (task.overdue) return "overdue";
     if (task.dueToday || task.scheduledToday) return "today";
-    const today = moment().format("YYYY-MM-DD");
+    const today = dateText("YYYY-MM-DD");
     if ((task.due && task.due > today) || (task.scheduled && task.scheduled > today)) return "upcoming";
     return "unscheduled";
   }
@@ -2122,8 +2161,8 @@ class LifeOSHomeView extends ItemView {
       );
     }).length;
 
-    const todayPath = `${paths.daily}/${moment().format("YYYY-MM-DD")}.md`;
-    const weekPath = `${paths.weekly}/${moment().format("gggg-[W]ww")}.md`;
+    const todayPath = this.periodPath(paths.daily, dateText("YYYY-MM-DD"));
+    const weekPath = this.periodPath(paths.weekly, dateText("gggg-[W]ww"));
     const aiReady =
       this.pluginLoaded("agent-client") &&
       this.pluginLoaded("obsidian-local-rest-api");
