@@ -46,6 +46,10 @@ The Brain browser regression fixture passed graph filtering, search, hover, sele
 
 A sanitized local candidate passed 165 template checks. Its ZIP sidecar and embedded file hashes were checked after extraction into a disposable directory. No personal vault was overwritten or restored. The archive remains a development candidate, not an accepted public release. No provider request or publication was performed. Screenshots use synthetic records, with a visible fixture label and stubbed icons.
 
+## Development checks, 2026-12-23
+
+On a build made from this repository: Life OS application 0.20.0 passed 84 static and mock-runtime checks, the template verifier passed 172, and 17 release-safety tests passed. The bundled QuickAdd's own code kept an existing note for all 12 template choices. The dashboard and Brain browser fixtures passed, now including scroll, focus and redraw behavior. All of this used synthetic notes and stand-ins for Obsidian's API. Nothing was clicked in Obsidian itself, so the checklist above is unchanged.
+
 ## User-reported testing
 
 The owner reports having tested and checked the system. That is useful user-reported evidence, but the exact platform, tested artifact, workflow coverage, and results were not specified. Do not infer that every native checklist item passed. Record those details during the next native acceptance run.

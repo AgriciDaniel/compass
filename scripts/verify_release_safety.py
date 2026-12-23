@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -84,6 +85,7 @@ class ReleaseSafety(unittest.TestCase):
         builder.copy_tree(str(self.live), str(self.output))
         self.assertFalse((self.output / "04 Projects/Private Board.md").exists())
         self.assertNotIn("SYNTHETIC_PRIVATE_SENTINEL", (self.output / "04 Projects/Projects Board.md").read_text())
+    @unittest.skipUnless((HERE / "template/defaults").is_dir(), "repository only")
     def test_personal_core_settings_never_staged(self):
         folder = self.live / ".obsidian"
         (folder / "snippets").mkdir(parents=True)
@@ -103,6 +105,7 @@ class ReleaseSafety(unittest.TestCase):
         self.assertFalse((self.output / ".obsidian/snippets/private.css").exists())
         self.assertTrue((self.output / ".claude/settings.json").is_file())
         self.assertFalse((self.output / ".claude/settings.local.json").exists())
+    @unittest.skipUnless((HERE / "template/defaults").is_dir(), "repository only")
     def test_repository_uses_the_reviewed_defaults(self):
         root, defaults = HERE.parent, HERE / "template/defaults"
         for file in [*(defaults / ".obsidian").glob("*.json"), defaults / ".claude/settings.json", defaults / ".claude-obsidian.json"]:
@@ -122,6 +125,49 @@ class ReleaseSafety(unittest.TestCase):
         with self.assertRaises(ValueError): verify_archive(archive)
         checksum.write_text("0" * 64 + "  " + archive.name)
         with self.assertRaises(ValueError): verify_archive(archive)
+
+# .github and the reviewed defaults exist in the repository only, not in a built copy.
+@unittest.skipUnless((HERE.parent / ".github").is_dir(), "repository only")
+class MaintainerDocs(unittest.TestCase):
+    root = HERE.parent
+    def docs(self):
+        for file in ["README.md", "CONTRIBUTING.md", "SECURITY.md", "scripts/RELEASE.md", ".github/PULL_REQUEST_TEMPLATE.md"]:
+            yield file, (self.root / file).read_text()
+    def test_documented_builds_can_run(self):
+        found = 0
+        for name, text in self.docs():
+            for command in re.findall(r"^python3 scripts/build_template\.py (.+)$", text, re.M):
+                found += 1
+                with self.subTest(file=name, command=command):
+                    self.assertIn("--version", command)
+                    output = (self.root / re.search(r"--out (\S+)", command).group(1)).resolve()
+                    self.assertNotIn(self.root.resolve(), [output, *output.parents], "output must be outside the vault")
+        self.assertGreaterEqual(found, 3)
+    def test_docs_never_verify_the_checkout(self):
+        for name, text in self.docs():
+            self.assertNotRegex(text, r"verify_template\.py \.(?![./\w])", name + ": only a build has a manifest, so this always fails")
+    def test_ci_is_pinned_supported_and_complete(self):
+        workflow = (self.root / ".github/workflows/verify.yml").read_text()
+        for action in re.findall(r"uses: (\S+)", workflow):
+            self.assertRegex(action, r"@[0-9a-f]{40}$")
+        self.assertGreaterEqual(int(re.search(r'node-version: "(\d+)', workflow).group(1)), 22)
+        for script in (self.root / "scripts").glob("verify_*"):
+            # The two browser fixtures need Playwright and run by hand.
+            if script.name not in ("verify_brain_view.mjs", "verify_dashboard_view.mjs"):
+                self.assertIn(script.name, workflow)
+    def test_facts_ledger_is_complete(self):
+        text = (self.root / "scripts/FACTS.md").read_text()
+        rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in text.splitlines() if re.match(r"\| (?!Fact |Plugin |---)", line)]
+        self.assertGreater(len(rows), 15)
+        for row in rows:
+            with self.subTest(row=row[0]):
+                self.assertTrue(any("https://" in cell for cell in row))
+                self.assertRegex(row[-2], r"^20\d\d-\d\d-\d\d$")
+                self.assertRegex(row[-1], r"^20\d\d-\d\d$")
+        for manifest in (self.root / ".obsidian/plugins").glob("*/manifest.json"):
+            plugin = json.loads(manifest.read_text())
+            if plugin["id"] != "life-os-app":
+                self.assertIn("| %s | %s |" % (plugin["id"], plugin["version"]), text)
 
 if __name__ == "__main__":
     unittest.main()

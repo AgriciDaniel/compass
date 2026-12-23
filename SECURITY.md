@@ -44,7 +44,7 @@ There is no transactional in-place upgrader. Back up the complete vault, extract
 - Keep the Local REST API key out of the vault folder. Register it in your agent's user-scope config (for Claude Code, `claude mcp add --scope user ...`), never in a `.mcp.json` inside the vault.
 - Keep Agent Client auto-allow off. `AGENTS.md` rule 2 (ask before edit) is the behaviour floor for every agent.
 - Do not sign in to sensitive sites inside the in-app Web viewer.
-- If you publish your own copy, run `python3 scripts/verify_template.py .` first.
+- If you publish your own copy, never zip your vault. Build a clean copy from a clone of the repository and check that copy; the commands are in `CONTRIBUTING.md`.
 
 ## Reporting a problem
 This repository is public. For a security problem (a key or personal data that slipped into the template, a plugin setting that exposes the vault), use GitHub's private vulnerability reporting: Security tab → "Report a vulnerability". It stays private until a fix ships. Do not open a public issue for security problems. For everything else, open a normal issue with the bug template.
