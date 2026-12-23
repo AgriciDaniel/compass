@@ -906,6 +906,9 @@ try {
     metadata.set("Meta/Compass Config.md", { ...savedConfig, ...(lanes ? { board_done_lanes: lanes } : {}) });
     return (await view.loadTaskSnapshot()).tasks.filter((task) => task.path === boardPath).map((task) => task.text).join();
   };
+  metadata.set(boardPath, {});
+  check("a Done heading in an ordinary note hides nothing", await boardTasks() === "Drafting card,Published card,Shipped card", await boardTasks());
+  metadata.set(boardPath, { "kanban-plugin": "board" });
   check("cards in finished lanes are not open tasks", await boardTasks() === "Drafting card,Shipped card", await boardTasks());
   check("finished lanes follow board_done_lanes", await boardTasks("Shipped, done") === "Drafting card,Published card", await boardTasks("Shipped, done"));
   fakeFiles.pop();
@@ -982,10 +985,17 @@ try {
   view.queueRefresh();
   await settle();
   check("a hidden view waits", drawn.length === 0, `${drawn.length} redraws`);
-  view.contentEl.isShown = () => true;
-  (workspaceEvents["active-leaf-change"] || []).forEach((handler) => handler());
-  await settle();
-  check("a hidden view catches up when shown", drawn.length === 1, `${drawn.length} redraws`);
+  // Clicking its tab fires the first event; opening a closed sidebar or closing a split fires the second.
+  for (const event of ["active-leaf-change", "layout-change"]) {
+    view.contentEl.isShown = () => false;
+    view.queueRefresh();
+    await settle();
+    drawn.length = 0;
+    view.contentEl.isShown = () => true;
+    (workspaceEvents[event] || []).forEach((handler) => handler());
+    await settle();
+    check(`a hidden view catches up on ${event}`, drawn.length === 1, `${drawn.length} redraws`);
+  }
   delete view.contentEl.isShown;
 
   // Where the reader was: scroll, focus and open details, on a redraw caused by something else.
@@ -1064,6 +1074,11 @@ try {
   details().open = true;
   view.render();
   check("open details stay open", details().open === true);
+  const viewOptions = () => everyElement(view.contentEl).find((element) => element.className === "life-os-display-options");
+  viewOptions().open = true;
+  view.activeScreen = "library";
+  view.render();
+  check("open details do not follow to another screen", Boolean(viewOptions()) && !viewOptions().open);
 
   view.taskSnapshot = realSnapshot;
   let reads = 0;

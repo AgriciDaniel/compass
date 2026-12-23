@@ -198,11 +198,13 @@ try {
     root.style.display='none';renders=0;fire('modify');await settle();result.hidden=renders;
     root.style.display='';fire('active-leaf-change');await settle();result.shown=renders;
     fire('active-leaf-change');await settle();result.again=renders;
-    window.view.activeScreen='library';window.view.render();result.otherScreen=root.scrollTop;
+    root.style.display='none';fire('modify');await settle();root.style.display='';renders=0;fire('layout-change');await settle();result.layout=renders;
+    root.querySelector('.life-os-display-options').open=true;
+    window.view.activeScreen='library';window.view.render();result.otherScreen=root.scrollTop;result.carried=root.querySelector('.life-os-display-options').open;
     delete window.view.render;return result;
   });
   assert.ok(calm.top>0,'the screen under test scrolls');
-  assert.deepEqual(calm,{top:calm.top,after:calm.top,focus:'90 days',details:true,renders:3,grown:0,hidden:0,shown:1,again:1,otherScreen:0});
+  assert.deepEqual(calm,{top:calm.top,after:calm.top,focus:'90 days',details:true,renders:3,grown:0,hidden:0,shown:1,again:1,layout:1,otherScreen:0,carried:false});
   // Same promises on Home and Focus, where the browser itself does not keep the place.
   const place=await page.evaluate(()=>{
     const root=document.querySelector('#root'),view=window.view,snapshot=view.taskSnapshot,result={};
