@@ -1006,6 +1006,15 @@ try {
   check("open details stay open", details().open === true);
 
   view.taskSnapshot = realSnapshot;
+  let reads = 0;
+  view.loadTaskSnapshot = async () => { reads += 1; return realSnapshot; };
+  view.activeScreen = "brain";
+  view.render();
+  clock.today = "2026-09-10";
+  for (let minute = 0; minute < 5; minute += 1) { clock.ticks.forEach((tick) => tick()); await settle(); }
+  check("after midnight the Brain screen reads the tasks once", reads === 1, `${reads} reads in 5 minutes`);
+  clock.today = "2026-09-09";
+  delete view.loadTaskSnapshot;
   view.activeScreen = "home";
   delete view.render;
   view.render();

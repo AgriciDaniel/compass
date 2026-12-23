@@ -650,10 +650,11 @@ class LifeOSHomeView extends ItemView {
   }
 
   render(force = false) {
+    // Before the early return: an open Brain counts as drawn today, or the day timer would fire every minute.
+    this.renderedDay = dateText("YYYY-MM-DD");
     if (!force && this.activeScreen === "brain" && this.embeddedBrain) return;
     const restorePlace = this.rememberPlace(force);
     this.closeBrain();
-    this.renderedDay = dateText("YYYY-MM-DD");
     const root = this.contentEl;
     // Listeners below sit on elements that are thrown away here, so they go with them.
     root.empty();
