@@ -22,7 +22,7 @@ try {
     function moment(value=now){const date=new Date(`${value}T12:00:00Z`);return {clone:()=>moment(date.toISOString().slice(0,10)),subtract(n){date.setUTCDate(date.getUTCDate()-n);return this;},format(f){const iso=date.toISOString().slice(0,10);return ({'YYYY-MM-DD':iso,'YYYY-MM':iso.slice(0,7),'gggg-[W]ww':'2026-W37','YYYY-[Q]Q':'2026-Q3','[Week] ww':'Week 37','D MMM':`${date.getUTCDate()} Sep`,'ddd':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][date.getUTCDay()]})[f]||iso;}};}
     moment.localeData=()=>({firstDayOfWeek:()=>1});
     class TFile{constructor(path){this.path=path;this.basename=path.split('/').pop().replace(/\.md$/,'');this.extension='md';}}
-    class Component{constructor(){this.disposers=[];}registerDomEvent(el,event,fn,options){el.addEventListener(event,fn,options);this.disposers.push(()=>el.removeEventListener(event,fn,options));}registerEvent(){}addChild(child){child.onload?.();}removeChild(child){child.onunload?.();child.disposers.forEach(fn=>fn());}}
+    class Component{constructor(){this.disposers=[];}registerDomEvent(el,event,fn,options){el.addEventListener(event,fn,options);this.disposers.push(()=>el.removeEventListener(event,fn,options));}registerEvent(){}registerInterval(id){this.disposers.push(()=>clearInterval(id));}addChild(child){child.onload?.();}removeChild(child){child.onunload?.();child.disposers.forEach(fn=>fn());}}
     class ItemView extends Component{constructor(leaf){super();this.app=leaf.app;this.contentEl=document.querySelector('#root');}}
     const files=new Map(), metadata=new Map(), contents=new Map();
     const add=(path,data={},body='')=>{files.set(path,new TFile(path));metadata.set(path,{frontmatter:data,listItems:body.split('\n').flatMap((line,i)=>{const m=line.match(/^- \[(.)\]/);return m?[{task:m[1],position:{start:{line:i}}}]:[];})});contents.set(path,body);};
@@ -43,7 +43,9 @@ try {
     metadata.get(boardPath).headings=[{level:2,heading:'Ideas',position:{start:{line:0}}},{level:2,heading:'Drafting',position:{start:{line:2}}}];
     window.opened=[];window.commands=[];
     const plugins={'agent-client':{settings:{autoAllowPermissions:false}},'obsidian-local-rest-api':{settings:{}}};
-    const app={vault:{getMarkdownFiles:()=>[...files.values()],getAbstractFileByPath:p=>files.get(p),cachedRead:async f=>contents.get(f.path)||'',on(){}},metadataCache:{getFileCache:f=>metadata.get(f.path),on(){}},plugins:{getPlugin:id=>plugins[id]},workspace:{getLeaf:()=>({openFile:async(f,o)=>window.opened.push({path:f.path,options:o})}),revealLeaf:async()=>{}},commands:{commands:{}}};
+    window.handlers={};const on=(name,fn)=>{(window.handlers[name]??=[]).push(fn);};
+    HTMLElement.prototype.isShown=function(){return Boolean(this.offsetParent);};
+    const app={vault:{getMarkdownFiles:()=>[...files.values()],getAbstractFileByPath:p=>files.get(p),cachedRead:async f=>contents.get(f.path)||'',on},metadataCache:{getFileCache:f=>metadata.get(f.path),on},plugins:{getPlugin:id=>plugins[id]},workspace:{getLeaf:()=>({openFile:async(f,o)=>window.opened.push({path:f.path,options:o})}),revealLeaf:async()=>{},on},commands:{commands:{}}};
     const module={exports:{}};
     const View=new Function('require','module',`${source};return LifeOSHomeView;`)(()=>({Component,ItemView,TFile,Plugin:class{},Modal:class{},Notice:class{},moment,setIcon(){}}),module);
     const plugin={runCommand:(id)=>{window.commands.push(id);return true;},openCapture(){window.commands.push('capture');},activateView(){}};
@@ -180,6 +182,43 @@ try {
   });
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.screenshot({path:'/tmp/life-os-home-light-candidate.png'});
+  // A change elsewhere in the vault must not disturb someone reading or typing here.
+  const calm=await page.evaluate(async()=>{
+    const root=document.querySelector('#root'),settle=()=>new Promise(done=>setTimeout(done,220));
+    const fire=(name)=>(window.handlers[name]||[]).forEach(fn=>fn());
+    let renders=0;const {render}=window.view;
+    window.view.render=function(...args){renders+=1;return render.apply(this,args);};
+    window.view.activeScreen='review';window.view.render();
+    root.querySelector('details.life-os-chart-details').open=true;
+    root.scrollTop=300;const top=root.scrollTop;
+    const target=[...root.querySelectorAll('button')].find(button=>button.textContent==='90 days');target.focus({preventScroll:true});
+    const listeners=window.view.disposers.length;renders=0;
+    for(let i=0;i<3;i++){fire('modify');fire('changed');await settle();}
+    const result={top,after:root.scrollTop,focus:document.activeElement?.textContent,details:root.querySelector('details.life-os-chart-details').open,renders,grown:window.view.disposers.length-listeners};
+    root.style.display='none';renders=0;fire('modify');await settle();result.hidden=renders;
+    root.style.display='';fire('active-leaf-change');await settle();result.shown=renders;
+    fire('active-leaf-change');await settle();result.again=renders;
+    root.style.display='none';fire('modify');await settle();root.style.display='';renders=0;fire('layout-change');await settle();result.layout=renders;
+    root.querySelector('.life-os-display-options').open=true;
+    window.view.activeScreen='library';window.view.render();result.otherScreen=root.scrollTop;result.carried=root.querySelector('.life-os-display-options').open;
+    delete window.view.render;return result;
+  });
+  assert.ok(calm.top>0,'the screen under test scrolls');
+  assert.deepEqual(calm,{top:calm.top,after:calm.top,focus:'90 days',details:true,renders:3,grown:0,hidden:0,shown:1,again:1,layout:1,otherScreen:0,carried:false});
+  // Same promises on Home and Focus, where the browser itself does not keep the place.
+  const place=await page.evaluate(()=>{
+    const root=document.querySelector('#root'),view=window.view,snapshot=view.taskSnapshot,result={};
+    view.activeScreen='home';view.render();root.scrollTop=300;view.render();result.home=root.scrollTop;
+    const make=name=>({text:name,path:`04 Projects/${name}.md`,line:1,due:'',scheduled:'',overdue:true});
+    const names=['One','Two','Three','Four','Five','Six','Seven','Eight'];
+    const show=skip=>{view.taskSnapshot={...snapshot,tasks:names.filter(name=>!skip.includes(name)).map(make)};view.render();};
+    view.activeScreen='focus';view.itemLimit=6;view.focusGroup='all';show([]);
+    const row=name=>[...root.querySelectorAll('.life-os-task-row')].find(item=>item.textContent.includes(name));
+    row('Two').focus();show(['One']);result.moved=document.activeElement===row('Two');
+    show(['One','Two']);result.rows=root.querySelectorAll('.life-os-task-row').length;result.gone=document.activeElement===document.body;
+    view.taskSnapshot=snapshot;return result;
+  });
+  assert.deepEqual(place,{home:300,moved:true,rows:6,gone:true});
   await page.evaluate(()=>window.view.onClose());
-  console.log('Dashboard browser checks passed: ten modules, Home spacing, preview/full Brain navigation, workload groups, project counts, discussion links, board previews, Library filters and remote-cover rejection, AI branches, per-module controls, narrow widths and light-theme smoke check. Synthetic fixture only.');
+  console.log('Dashboard browser checks passed: ten modules, Home spacing, preview/full Brain navigation, workload groups, project counts, discussion links, board previews, Library filters and remote-cover rejection, AI branches, per-module controls, narrow widths, calm refresh and light-theme smoke check. Synthetic fixture only.');
 }finally{await browser.close();}

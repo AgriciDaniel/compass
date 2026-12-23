@@ -4,7 +4,7 @@ The Vault Lens browser extension (https://github.com/jk-oster/obsidian-search-fo
 | Plugin | State | Why |
 | --- | --- | --- |
 | **Local REST API** 5.1.0 | installed, enabled, HTTP server on port 27123 | The only provider that gives Vault Lens preview, edit, append, daily-note and page-notes features. Authenticated with a per-install bearer API key. Binds to 127.0.0.1. Vault Lens defaults to this provider, `http`, 27123, so the member's only manual step is pasting the key. |
-| **Omnisearch** 1.30.1 | installed, enabled, its HTTP server **off** (default) | Great in-vault search (BM25, typo tolerant). Its HTTP endpoint has no authentication and `Access-Control-Allow-Origin: *`, so any local process or loaded web page could query the vault index. Leave it off unless you know why you want it. Real port if you do: 51361 (the Vault Lens quickstart's "51736" is a typo). |
+| **Omnisearch** 1.30.1 | installed, enabled, its HTTP server **off** (default) | Great in-vault search (BM25, typo tolerant). Its HTTP endpoint has no authentication and `Access-Control-Allow-Origin: *`, so any local process or loaded web page could query the vault index. Leave it off unless you know why you want it. Its port, if you do: 51361. |
 
 Shipped settings: `.obsidian/plugins/obsidian-local-rest-api/data.json` contains only `{"enableInsecureServer": true}`. The plugin generates the API key and a self-signed certificate on first load and saves them into that same file on the member's machine.
 
@@ -12,7 +12,7 @@ Shipped settings: `.obsidian/plugins/obsidian-local-rest-api/data.json` contains
 1. Open the vault, turn off Restricted mode. Local REST API loads with the other plugins.
 2. Settings → Local REST API: confirm "Non-encrypted (HTTP) server" is running on 27123. Copy the API key shown there.
 3. Install Vault Lens: Chrome Web Store (Chrome, Brave, Edge, Arc, Opera), Firefox Add-ons (2.5.2+), or Edge Add-ons. Links: https://vaultlens.com/getting-started.html
-4. Extension Options → "Obsidian Connection": provider Local REST API, protocol `http`, port `27123`, paste the API key, vault name = the folder you opened.
+4. Extension Options → "Obsidian Connection": provider Local REST API, protocol `http`, port `27123`, paste the API key. Fill in the vault name only if you use more than one vault.
 5. Wait for the green "connection established" toast.
 6. Verify search: search the web for a word that appears in `Guide/00 Start Here.md`; the extension icon turns green and lists the note.
 7. Verify the write path: click the daily-note button in the extension sidebar; the note should open under `01 Journal/Daily/`. If it was created empty (without the Daily Note properties), run **Templater: Replace templates in the active file** once; QuickAdd captures work either way.

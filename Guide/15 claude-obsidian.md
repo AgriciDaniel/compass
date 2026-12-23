@@ -24,6 +24,8 @@ CORE=<claude plugin cache>/claude-obsidian/<version>/scripts/claude-obsidian.py 
 python3 "$CORE" doctor --vault .            # health
 python3 "$CORE" lint --vault . --format markdown   # read-only wiki lint
 ```
+In a fresh copy the folder `.raw/` does not exist yet, so `doctor` reports a problem. Create an empty `.raw` folder in the vault folder and it passes.
+
 In Claude Code (terminal or the Agent Client chat): `/claude-obsidian:wiki-query`, `/claude-obsidian:save`, `/claude-obsidian:wiki-lint`. Every write goes through inspect → approve → apply. Never use `--force`.
 
 Optional: `export CLAUDE_OBSIDIAN_SESSION_CONTEXT=1` makes each Claude Code session start by reading `wiki/hot.md` (puts vault text into model context; opt in deliberately).

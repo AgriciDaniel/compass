@@ -12,17 +12,18 @@ inputs:
 tools:
   - "active_file_get_path"
   - "vault_read"
+  - "vault_list"
   - "search_simple"
   - "vault_append"
   - "vault_patch"
 agents:
   - "claude-code"
   - "codex"
-  - "gemini"
+  - "antigravity"
 tags:
   - prompt
 ---
-Paste the **Prompt** section into any agent that has the `obsidian` MCP tools (Claude Code in the Agent Client panel, Codex, Gemini CLI), or press the button below inside Obsidian.
+Paste the **Prompt** section into any agent that has the `obsidian` MCP tools (Claude Code in the Agent Client panel, Codex, Antigravity CLI), or press the button below inside Obsidian.
 
 ## Button
 ```agent

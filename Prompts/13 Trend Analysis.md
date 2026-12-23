@@ -3,7 +3,7 @@ type: prompt
 purpose: "Analyse daily questions and habits over a chosen period and relate them to what the journal says."
 when: "Monthly, at the retreat, or whenever a score feels off."
 writes: "none, unless asked to append the summary to the quarterly note's End of quarter notes"
-risk: "read-only"
+risk: "append"
 inputs:
   - "daily notes in the period"
   - "the weekly notes' intentions"
@@ -11,16 +11,17 @@ inputs:
 tools:
   - "vault_list"
   - "vault_read"
+  - "vault_get_document_map"
   - "open_file"
   - "vault_append"
 agents:
   - "claude-code"
   - "codex"
-  - "gemini"
+  - "antigravity"
 tags:
   - prompt
 ---
-Paste the **Prompt** section into any agent that has the `obsidian` MCP tools (Claude Code in the Agent Client panel, Codex, Gemini CLI), or press the button below inside Obsidian.
+Paste the **Prompt** section into any agent that has the `obsidian` MCP tools (Claude Code in the Agent Client panel, Codex, Antigravity CLI), or press the button below inside Obsidian.
 
 ## Button
 ```agent

@@ -1,8 +1,16 @@
 {
+  "savedSessions": [],
   "autoAllowPermissions": false,
   "customAgents": [],
   "presetAgents": {},
+  "defaultAgentId": "claude-code-acp",
   "autoMentionActiveNote": false,
   "expandWikilinkContext": false,
-  "savedSessions": []
+  "exportSettings": {
+    "defaultFolder": "Meta/Agent Chats",
+    "imageCustomFolder": "Meta/Agent Chats",
+    "frontmatterTag": "agent-client",
+    "autoExportOnNewChat": false,
+    "autoExportOnCloseChat": false
+  }
 }

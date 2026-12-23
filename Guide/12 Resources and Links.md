@@ -13,16 +13,16 @@ Resources mentioned:
 - Mike's Bible study resources: https://download.mikeschmitz.com/bible
 - Obsidian Tasks plugin: https://github.com/obsidian-tasks-group/obsidian-tasks
 
-Other videos he references (in the order they are mentioned; titles not verified from the description):
-- https://www.youtube.com/watch?v=tp-Ez0shm9c
-- https://www.youtube.com/watch?v=iw8rTKT2KTo
-- https://www.youtube.com/watch?v=v-vDOgrwpnE
-- https://www.youtube.com/watch?v=xAIqgokfE10
-- https://www.youtube.com/watch?v=2p_ahJnmS6U
-- https://www.youtube.com/watch?v=koTlkXyUMFI
-- https://www.youtube.com/watch?v=VFPKz9Do5Kg
-- https://www.youtube.com/watch?v=JbnFHevDyW4
-- https://www.youtube.com/watch?v=XDKN3tdChjM
-- https://www.youtube.com/watch?v=cMvPPGC8bo0
+Other videos he references (in the order they are mentioned):
+- [The PKM Stack: A Simple Framework for Turning Chaos into Clarity](https://www.youtube.com/watch?v=tp-Ez0shm9c)
+- [Using Shortcuts for Daily Questions Journaling in Obsidian](https://www.youtube.com/watch?v=iw8rTKT2KTo)
+- [Creating an "On This Day" Query for Daily Notes with Obsidian Bases](https://www.youtube.com/watch?v=v-vDOgrwpnE)
+- [Claude Just Gave My Obsidian Journaling Workflow a HUGE Upgrade](https://www.youtube.com/watch?v=xAIqgokfE10)
+- [QuickAdd: The Secret to Effortless Obsidian Journaling](https://www.youtube.com/watch?v=2p_ahJnmS6U)
+- [Doing This Every 90 Days Completely Changed My Life](https://www.youtube.com/watch?v=koTlkXyUMFI)
+- [How to Do Cal Newport Style Multi-Scale Planning in Obsidian](https://www.youtube.com/watch?v=VFPKz9Do5Kg)
+- [My Improved Obsidian Habit Tracker: Simpler, Faster, Better](https://www.youtube.com/watch?v=JbnFHevDyW4)
+- [How to Set Up the Bible in Obsidian](https://www.youtube.com/watch?v=XDKN3tdChjM)
+- [How I Organize My Creative Projects with Obsidian](https://www.youtube.com/watch?v=cMvPPGC8bo0)
 
 Topics those cover, per the transcript: the PKM stack / jobs-to-be-done framework, the daily questions setup, the QuickAdd journal macro, the personal retreat workflow, Cal Newport multi-scale planning in Obsidian, the Habit Canvas setup, the Bible-in-Obsidian setup, using Claude to build journaling dashboards, the ideal week, and "don't make Obsidian do everything".

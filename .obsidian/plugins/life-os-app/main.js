@@ -27,12 +27,24 @@ const TASK_STATUS_TYPES = Object.freeze({
   "-": "closed",
 });
 
+// The same rule as Templates/Project.md, Templates/Person.md and the Projects dashboard.
+const tagSlug = (title) =>
+  title.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+// Notes made before the letters of every script were kept have a tag with only a-z and 0-9.
+const asciiTagSlug = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 function normalizeFolder(value, fallback) {
   const normalized = String(value || fallback)
     .trim()
     .replace(/^\/+|\/+$/g, "");
   return normalized || fallback;
 }
+
+// Obsidian sets moment to the app language, and some languages write dates in their own digits.
+// Date maths and comparisons need 0-9; a note's name may have been written either way.
+const plainDigits = (text) => moment.localeData?.()?.preparse?.(text) ?? text;
+const localDigits = (text) => moment.localeData?.()?.postformat?.(text) ?? text;
+const dateText = (format, date = moment()) => plainDigits(date.format(format));
 
 function ratingState(value) {
   if (value === undefined || value === null || value === "") {
@@ -60,6 +72,12 @@ function habitState(value) {
     return "unchecked";
   }
   return "invalid";
+}
+
+// The daily template writes false for every habit. Until something is filled in, that is not a record.
+function isUntouched(data, questionKeys, habitKeys) {
+  return questionKeys.every((key) => ratingState(data[key]).state === "missing") &&
+    habitKeys.every((key) => ["missing", "unchecked"].includes(habitState(data[key])));
 }
 
 const CAPTURE_ACTIONS = [
@@ -533,7 +551,8 @@ class LifeOSCaptureModal extends Modal {
         const copy = button.createSpan();
         copy.createEl("strong", { text: action.label });
         copy.createEl("small", { text: action.description });
-        this.registerDomEvent(button, "click", () => {
+        // A Modal has no registerDomEvent; the button and its listener go when the window empties.
+        button.addEventListener("click", () => {
           this.close();
           this.plugin.runCommand(action.command, action.label);
         });
@@ -583,7 +602,19 @@ class LifeOSHomeView extends ItemView {
     this.registerEvent(this.app.vault.on("modify", refresh));
     this.registerEvent(this.app.vault.on("delete", refresh));
     this.registerEvent(this.app.vault.on("rename", refresh));
+    // Without this the app keeps showing yesterday until something in the vault changes.
+    this.registerInterval(setInterval(() => {
+      if (dateText("YYYY-MM-DD") !== this.renderedDay) this.queueRefresh();
+    }, 60000));
+    const catchUp = () => { if (this.stale && this.isOnScreen()) this.queueRefresh(); };
+    this.registerEvent(this.app.workspace.on("active-leaf-change", catchUp));
+    this.registerEvent(this.app.workspace.on("layout-change", catchUp));
     await this.refreshLiveData();
+  }
+
+  // False while the view sits in a background tab or a closed sidebar.
+  isOnScreen() {
+    return this.contentEl.isShown?.() !== false;
   }
 
   async onClose() {
@@ -601,13 +632,15 @@ class LifeOSHomeView extends ItemView {
     }
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null;
-      void this.refreshLiveData();
+      this.stale = !this.isOnScreen();
+      if (!this.stale) void this.refreshLiveData();
     }, 120);
   }
 
   async refreshLiveData() {
     const sequence = ++this.refreshSequence;
-    this.render();
+    // Only the first load draws before the tasks are known; later ones redraw once, when all is ready.
+    if (!this.taskSnapshot) this.render();
     const taskSnapshot = await this.loadTaskSnapshot();
     if (sequence !== this.refreshSequence) {
       return;
@@ -617,9 +650,13 @@ class LifeOSHomeView extends ItemView {
   }
 
   render(force = false) {
+    // Before the early return: an open Brain counts as drawn today, or the day timer would fire every minute.
+    this.renderedDay = dateText("YYYY-MM-DD");
     if (!force && this.activeScreen === "brain" && this.embeddedBrain) return;
+    const restorePlace = this.rememberPlace(force);
     this.closeBrain();
     const root = this.contentEl;
+    // Listeners below sit on elements that are thrown away here, so they go with them.
     root.empty();
     root.addClass("life-os-home");
 
@@ -633,6 +670,7 @@ class LifeOSHomeView extends ItemView {
       const host = main.createDiv({ cls: "life-os-brain-embedded" });
       this.embeddedBrain = new LifeOSBrainRenderer(this.app, host);
       this.addChild(this.embeddedBrain);
+      restorePlace();
       return;
     }
     const shell = main.createDiv({ cls: "life-os-shell" });
@@ -641,6 +679,31 @@ class LifeOSHomeView extends ItemView {
     } else {
       this.renderModule(shell);
     }
+    restorePlace();
+  }
+
+  // Scroll position, keyboard focus and open details survive a redraw of the same screen.
+  // Focus returns only to the same control. With any doubt it is dropped, so Enter never opens another note.
+  rememberPlace(force) {
+    const root = this.contentEl;
+    const sameScreen = this.renderedScreen === this.activeScreen;
+    this.renderedScreen = this.activeScreen;
+    const keyOf = (element) => element.getAttribute("data-place") ||
+      JSON.stringify([element.tagName, element.className, element.getAttribute("aria-label") || element.textContent]);
+    const onlyOne = (key) => {
+      const same = [...root.querySelectorAll("button, select, summary, input, [tabindex]")].filter((element) => keyOf(element) === key);
+      return same.length === 1 ? same[0] : null;
+    };
+    const active = root.ownerDocument.activeElement;
+    const key = active && active !== root && root.contains(active) ? keyOf(active) : "";
+    const wasOnlyOne = Boolean(key && onlyOne(key));
+    const top = root.scrollTop;
+    const open = sameScreen && !force ? [...root.querySelectorAll("details[open]")].map((details) => details.className) : [];
+    return () => {
+      for (const details of root.querySelectorAll("details")) if (open.includes(details.className)) details.open = true;
+      if (wasOnlyOne) onlyOne(key)?.focus({ preventScroll: true });
+      if (sameScreen) root.scrollTop = top;
+    };
   }
 
   closeBrain() {
@@ -740,7 +803,7 @@ class LifeOSHomeView extends ItemView {
     const config = this.getConfigFrontmatter();
     const paths = this.getConfiguredFolders(config);
     const folder = paths.daily;
-    const today = moment().format("YYYY-MM-DD");
+    const today = dateText("YYYY-MM-DD");
     const end = new Date(`${today}T12:00:00Z`);
     const days = Array.from({ length: this.analyticsDays }, (_, i) => {
       const date = new Date(end);
@@ -752,7 +815,7 @@ class LifeOSHomeView extends ItemView {
     let samples = 0;
     for (const file of this.app.vault.getMarkdownFiles()) {
       if (!file.path.startsWith(`${folder}/`)) continue;
-      const date = file.path.slice(folder.length + 1).replace(/\.md$/, "");
+      const date = plainDigits(file.path.slice(folder.length + 1).replace(/\.md$/, ""));
       const day = byDate.get(date);
       if (!day) continue;
       const data = this.getFrontmatter(file);
@@ -803,7 +866,7 @@ class LifeOSHomeView extends ItemView {
     }
     const sample = controls.createEl("button", {
       text: this.includeExamples ? "Samples on" : "Include samples",
-      attr: { "aria-pressed": String(this.includeExamples) },
+      attr: { "aria-pressed": String(this.includeExamples), "data-place": "samples" },
     });
     sample.type = "button";
     sample.addEventListener("click", () => { this.includeExamples = !this.includeExamples; this.render(); });
@@ -823,8 +886,8 @@ class LifeOSHomeView extends ItemView {
         column.setAttribute("role", "button");
         column.setAttribute("tabindex", "0");
         const open = () => void this.openPath(`${this.getConfiguredFolders().daily}/${day.date}.md`);
-        this.registerDomEvent(column, "click", open);
-        this.registerDomEvent(column, "keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
+        column.addEventListener("click", open);
+        column.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
       }
     }
     const axis = effort.createDiv({ cls: "life-os-chart-axis" });
@@ -945,23 +1008,23 @@ class LifeOSHomeView extends ItemView {
     options.createEl("p", { text: "This view only. No vault settings changed." });
     const density = options.createEl("button", { text: this.compactLayout ? "Use comfortable spacing" : "Use compact spacing" });
     density.type = "button";
-    this.registerDomEvent(density, "click", () => { this.compactLayout = !this.compactLayout; this.render(true); });
+    density.addEventListener("click", () => { this.compactLayout = !this.compactLayout; this.render(true); });
     const visuals = options.createEl("button", { text: this.showVisuals ? "Hide optional visuals" : "Show optional visuals" });
     visuals.type = "button";
-    this.registerDomEvent(visuals, "click", () => { this.showVisuals = !this.showVisuals; this.render(true); });
+    visuals.addEventListener("click", () => { this.showVisuals = !this.showVisuals; this.render(true); });
     if (["home", "today", "focus", "projects", "people", "create", "library", "ai"].includes(this.activeScreen)) {
       const local = options.createEl("button", { text: this.visualOptions[this.activeScreen] === false ? "Show this module's visual" : "Hide this module's visual" });
       local.type = "button";
-      this.registerDomEvent(local, "click", () => { this.visualOptions[this.activeScreen] = this.visualOptions[this.activeScreen] === false; this.render(true); });
+      local.addEventListener("click", () => { this.visualOptions[this.activeScreen] = this.visualOptions[this.activeScreen] === false; this.render(true); });
     }
     const label = options.createEl("label", { text: "Items per list " });
     const limit = label.createEl("select", { attr: { "aria-label": "Items per list" } });
     for (const count of [3, 6, 12]) limit.createEl("option", { text: String(count), attr: { value: String(count) } });
     limit.value = String(this.itemLimit);
-    this.registerDomEvent(limit, "change", () => { this.itemLimit = Number(limit.value); this.render(true); });
+    limit.addEventListener("change", () => { this.itemLimit = Number(limit.value); this.render(true); });
     const reset = options.createEl("button", { text: "Restore view defaults" });
     reset.type = "button";
-    this.registerDomEvent(reset, "click", () => { this.showVisuals = true; this.visualOptions = {}; this.itemLimit = 6; this.compactLayout = false; this.focusGroup = "all"; this.libraryStatus = "all"; this.libraryType = "all"; this.pipelinePath = null; this.render(true); });
+    reset.addEventListener("click", () => { this.showVisuals = true; this.visualOptions = {}; this.itemLimit = 6; this.compactLayout = false; this.focusGroup = "all"; this.libraryStatus = "all"; this.libraryType = "all"; this.pipelinePath = null; this.render(true); });
     this.addTopbarButton(actions, "plus", "Capture", () => {
       this.plugin.openCapture();
     }, true);
@@ -1105,11 +1168,15 @@ class LifeOSHomeView extends ItemView {
       label: "Daily questions",
       description: "Run the guided evening check-in.",
       primary: true,
-      onClick: () =>
-        this.runCommand(
-          "templater-obsidian:Templates/Daily Questions Prompt.md",
-          "Daily questions"
-        ),
+      // Templater writes into the open note, so today's note has to be open first.
+      onClick: async () => {
+        if (await this.openPath(data.path)) {
+          this.runCommand(
+            "templater-obsidian:Templates/Daily Questions Prompt.md",
+            "Daily questions"
+          );
+        }
+      },
     });
   }
 
@@ -1138,11 +1205,12 @@ class LifeOSHomeView extends ItemView {
   getTodayData() {
     const config = this.getConfigFrontmatter();
     const paths = this.getConfiguredFolders(config);
-    const todayPath = `${paths.daily}/${moment().format("YYYY-MM-DD")}.md`;
+    const todayPath = this.periodPath(paths.daily, dateText("YYYY-MM-DD"));
     const todayFile = this.app.vault.getAbstractFileByPath(todayPath);
     const today = this.getFrontmatter(todayFile);
     const questionConfig = Array.isArray(config.questions) ? config.questions : [];
     const habitConfig = Array.isArray(config.habits) ? config.habits : [];
+    const untouched = isUntouched(today, this.getQuestionKeys(config), this.getHabitKeys(config));
 
     const questions = questionConfig
       .map((question) => {
@@ -1173,7 +1241,7 @@ class LifeOSHomeView extends ItemView {
           key,
           label: this.formatPropertyLabel(key),
           state,
-          recorded: state === "done" || state === "unchecked",
+          recorded: state === "done" || (state === "unchecked" && !untouched),
           complete: state === "done",
           display:
             state === "done"
@@ -1198,10 +1266,13 @@ class LifeOSHomeView extends ItemView {
   }
 
   formatPropertyLabel(key) {
+    const config = this.getConfigFrontmatter();
+    const prefixes = [config.dq_prefix || "dq_", config.habit_prefix || "habit_", config.wheel_prefix || "wheel_"];
+    const prefix = prefixes.find((value) => String(key).startsWith(value)) || "";
     return String(key)
-      .replace(/^(dq|habit|wheel)_/, "")
+      .slice(prefix.length)
       .replace(/[_-]+/g, " ")
-      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+      .replace(/(^|\s)\p{L}/gu, (letter) => letter.toUpperCase());
   }
 
   renderModuleLive(parent) {
@@ -1275,28 +1346,28 @@ class LifeOSHomeView extends ItemView {
         icon: "sun",
         label: "Today",
         period: moment().format("D MMM"),
-        path: `${paths.daily}/${moment().format("YYYY-MM-DD")}.md`,
+        path: this.periodPath(paths.daily, dateText("YYYY-MM-DD")),
         command: "quickadd:choice:lifeos-daily",
       },
       {
         icon: "calendar-range",
         label: "This week",
         period: moment().format("[Week] ww"),
-        path: `${paths.weekly}/${moment().format("gggg-[W]ww")}.md`,
+        path: this.periodPath(paths.weekly, dateText("gggg-[W]ww")),
         command: "quickadd:choice:lifeos-weekly",
       },
       {
         icon: "compass",
         label: "This quarter",
         period: moment().format("YYYY-[Q]Q"),
-        path: `${paths.quarterly}/${moment().format("YYYY-[Q]Q")}.md`,
+        path: this.periodPath(paths.quarterly, dateText("YYYY-[Q]Q")),
         command: "quickadd:choice:lifeos-quarterly",
       },
       {
         icon: "tent-tree",
         label: "Retreat",
         period: moment().format("YYYY-[Q]Q"),
-        path: `${paths.retreats}/${moment().format("YYYY-[Q]Q")} Personal Retreat.md`,
+        path: this.periodPath(paths.retreats, `${dateText("YYYY-[Q]Q")} Personal Retreat`),
         command: "quickadd:choice:lifeos-retreat",
       },
     ];
@@ -1321,7 +1392,7 @@ class LifeOSHomeView extends ItemView {
         cls: ready ? "life-os-record-status is-ready" : "life-os-record-status",
         text: ready ? "Open note" : "Create note",
       });
-      this.registerDomEvent(button, "click", () => {
+      button.addEventListener("click", () => {
         if (ready) {
           void this.openPath(horizon.path);
         } else {
@@ -1332,7 +1403,7 @@ class LifeOSHomeView extends ItemView {
   }
 
   renderCalendar(parent) {
-    const today = moment().format("YYYY-MM-DD");
+    const today = dateText("YYYY-MM-DD");
     const base = new Date(`${today}T12:00:00Z`);
     const month = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + (this.calendarOffset || 0), 1, 12));
     const section = parent.createEl("section", { cls: "life-os-calendar" });
@@ -1341,7 +1412,7 @@ class LifeOSHomeView extends ItemView {
     for (const [label, delta] of [["Previous month", -1], ["This month", 0], ["Next month", 1]]) {
       const button = toolbar.createEl("button", { text: label });
       button.type = "button";
-      this.registerDomEvent(button, "click", () => { this.calendarOffset = delta ? (this.calendarOffset || 0) + delta : 0; this.render(); });
+      button.addEventListener("click", () => { this.calendarOffset = delta ? (this.calendarOffset || 0) + delta : 0; this.render(); });
     }
     const grid = section.createDiv({ cls: "life-os-calendar-grid" });
     const firstDay = moment.localeData?.().firstDayOfWeek?.() ?? 1;
@@ -1351,12 +1422,12 @@ class LifeOSHomeView extends ItemView {
     for (let i = 0; i < 42; i++) {
       const date = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1 - offset + i, 12));
       const iso = date.toISOString().slice(0, 10);
-      const path = `${folder}/${iso}.md`;
+      const path = this.periodPath(folder, iso);
       const exists = this.fileExists(path);
       const button = grid.createEl("button", { cls: `life-os-calendar-day${exists ? " is-present" : ""}${date.getUTCMonth() !== month.getUTCMonth() ? " is-outside" : ""}`, text: String(date.getUTCDate()), attr: { "aria-label": `${iso}: ${exists ? "Open daily note" : iso === today ? "Create today's note" : "No daily note"}`, ...(iso === today ? { "aria-current": "date" } : {}) } });
       button.type = "button";
       button.disabled = !exists && iso !== today;
-      this.registerDomEvent(button, "click", () => exists ? void this.openPath(path) : this.runCommand("quickadd:choice:lifeos-daily", "Today’s note"));
+      button.addEventListener("click", () => exists ? void this.openPath(path) : this.runCommand("quickadd:choice:lifeos-daily", "Today’s note"));
     }
     section.createEl("p", { cls: "life-os-calendar-help", text: "Highlighted days have notes. Open an existing day, or create today. Other empty days are disabled. No entries are generated automatically." });
   }
@@ -1369,7 +1440,7 @@ class LifeOSHomeView extends ItemView {
     const days = [];
     for (let offset = 6; offset >= 0; offset -= 1) {
       const day = moment().clone().subtract(offset, "days");
-      const path = `${paths.daily}/${day.format("YYYY-MM-DD")}.md`;
+      const path = this.periodPath(paths.daily, dateText("YYYY-MM-DD", day));
       const file = this.app.vault.getAbstractFileByPath(path);
       const raw = this.getFrontmatter(file);
       const excluded = !this.includeExamples && this.isExample(raw);
@@ -1435,7 +1506,7 @@ class LifeOSHomeView extends ItemView {
       copy.createSpan({ text: `${this.countType(files, pipeline.type)} notes` });
       const selected = (this.pipelinePath || pipelines[0].path) === pipeline.path;
       if (this.visualEnabled()) button.setAttribute("aria-pressed", String(selected));
-      this.registerDomEvent(button, "click", () => {
+      button.addEventListener("click", () => {
         if (!this.visualEnabled()) { void this.openPath(pipeline.path); return; }
         this.pipelinePath = pipeline.path;
         this.render();
@@ -1462,12 +1533,12 @@ class LifeOSHomeView extends ItemView {
           const laneBox = flow.createDiv({ cls: "life-os-lane-preview" });
           const lane = laneBox.createEl("button", { text: `${lanes[i].heading} · ${cards.length}` });
           lane.type = "button";
-          this.registerDomEvent(lane, "click", () => void this.openPath(pipeline.path, start + 1));
+          lane.addEventListener("click", () => void this.openPath(pipeline.path, start + 1));
           const tasks = this.taskSnapshot?.tasks.filter(task => task.path === pipeline.path && task.line > start + 1 && task.line <= end) || [];
           for (const task of tasks.slice(0, 3)) {
             const item = laneBox.createEl("button", { cls: "life-os-lane-item", text: task.text });
             item.type = "button";
-            this.registerDomEvent(item, "click", () => void this.openPath(task.path, task.line));
+            item.addEventListener("click", () => void this.openPath(task.path, task.line));
           }
           laneBox.createEl("p", { text: !this.taskSnapshot ? "Loading open items" : this.taskSnapshot.error ? "Open-item index unavailable" : `${Math.min(tasks.length, 3)} of ${tasks.length} indexed open items shown${this.taskSnapshot.state === "partial" ? " · partial index" : ""}` });
         }
@@ -1607,21 +1678,21 @@ class LifeOSHomeView extends ItemView {
       if (!types.includes(this.libraryType)) this.libraryType = "all";
       for (const type of ["all", ...types]) typeSelect.createEl("option", { text: type === "all" ? "All types" : type, attr: { value: type } });
       typeSelect.value = this.libraryType;
-      this.registerDomEvent(typeSelect, "change", () => { this.libraryType = typeSelect.value; this.render(); });
+      typeSelect.addEventListener("change", () => { this.libraryType = typeSelect.value; this.render(); });
       const label = section.createEl("label", { text: "Library status " });
       const select = label.createEl("select", { attr: { "aria-label": "Library status" } });
       const statuses = [...new Set(records.map(file => String(this.getFrontmatter(file).status || "Not set")))].sort();
       for (const value of ["all", ...statuses]) select.createEl("option", { text: value === "all" ? "All statuses" : value, attr: { value } });
       if (!statuses.includes(this.libraryStatus)) this.libraryStatus = "all";
       select.value = this.libraryStatus;
-      this.registerDomEvent(select, "change", () => { this.libraryStatus = select.value; this.render(); });
+      select.addEventListener("change", () => { this.libraryStatus = select.value; this.render(); });
       visible = records.filter(file => (this.libraryStatus === "all" || String(this.getFrontmatter(file).status || "Not set") === this.libraryStatus) && (this.libraryType === "all" || String(this.getFrontmatter(file).type) === this.libraryType));
     }
     section.createEl("p", { text: `Showing ${Math.min(visible.length, this.itemLimit)} of ${visible.length} matching notes.` });
     const grid = section.createDiv({ cls: "life-os-record-grid" });
     for (const file of visible.slice(0, this.itemLimit)) {
       const data = this.getFrontmatter(file);
-      const button = grid.createEl("button", { cls: "life-os-record-card" });
+      const button = grid.createEl("button", { cls: "life-os-record-card", attr: { "data-place": `note ${file.path}` } });
       button.type = "button";
       if (this.activeScreen === "library" && this.visualEnabled()) {
         button.addClass("life-os-shelf-card");
@@ -1641,7 +1712,7 @@ class LifeOSHomeView extends ItemView {
       }
       const arrow = button.createSpan({ cls: "life-os-record-arrow" });
       setIcon(arrow, "arrow-up-right");
-      this.registerDomEvent(button, "click", () => void this.openPath(file.path));
+      button.addEventListener("click", () => void this.openPath(file.path));
     }
     if (this.visualEnabled() && this.activeScreen === "people") {
       const discussion = section.createDiv({ cls: "life-os-discussion-queue" });
@@ -1649,17 +1720,31 @@ class LifeOSHomeView extends ItemView {
       const entries = visible.flatMap(file => this.tasksForRecord(file, "p").filter(task => task.discuss).map(task => ({ file, task })));
       discussion.createEl("p", { text: this.taskSnapshot && !this.taskSnapshot.error ? `${entries.length} indexed person-discussion links${this.taskSnapshot.state === "partial" ? " · partial index" : ""}. Explicit person tags only.` : "Task index unavailable." });
       for (const {file, task} of entries.slice(0, this.itemLimit)) {
-        const button = discussion.createEl("button", { text: `${this.getFileTitle(file)} · ${task.text}` });
+        const button = discussion.createEl("button", { text: `${this.getFileTitle(file)} · ${task.text}`, attr: { "data-place": `talk ${file.path} ${task.path} ${task.text}` } });
         button.type = "button";
-        this.registerDomEvent(button, "click", () => void this.openPath(task.path, task.line));
+        button.addEventListener("click", () => void this.openPath(task.path, task.line));
       }
     }
   }
 
   tasksForRecord(file, prefix) {
-    const slug = this.getFileTitle(file).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const tag = `#${prefix}/${slug}`;
-    return (this.taskSnapshot?.tasks || []).filter(task => task.text.split(/\s+/).includes(tag));
+    const title = this.getFileTitle(file);
+    const slug = tagSlug(title), old = asciiTagSlug(title);
+    const accepted = [slug];
+    if (old !== slug && !this.slugsBeside(file).has(old)) accepted.push(old);
+    const tags = accepted.filter(Boolean).map(value => `#${prefix}/${value}`);
+    return (this.taskSnapshot?.tasks || []).filter(task => task.text.normalize("NFC").split(/\s+/).some(word => tags.includes(word)));
+  }
+
+  // Current tags of the notes in the same folder, so an old tag never takes another note's tasks.
+  slugsBeside(file) {
+    const folder = file.path.slice(0, file.path.lastIndexOf("/") + 1);
+    if (this.slugCache?.snapshot !== this.taskSnapshot) this.slugCache = { snapshot: this.taskSnapshot, folders: new Map() };
+    if (!this.slugCache.folders.has(folder)) {
+      this.slugCache.folders.set(folder, new Set(this.app.vault.getMarkdownFiles()
+        .filter(other => other.path.startsWith(folder)).map(other => tagSlug(this.getFileTitle(other)))));
+    }
+    return this.slugCache.folders.get(folder);
   }
 
   renderLiveHeading(parent, title, description, status) {
@@ -1697,8 +1782,9 @@ class LifeOSHomeView extends ItemView {
       (key) => ratingState(data[key]).state === "recorded"
     ).length;
     const habitStates = habitKeys.map((key) => habitState(data[key]));
+    const untouched = isUntouched(data, questionKeys, habitKeys);
     const habitsRecorded = habitStates.filter(
-      (state) => state === "done" || state === "unchecked"
+      (state) => state === "done" || (state === "unchecked" && !untouched)
     ).length;
     return {
       questionsRecorded,
@@ -1732,6 +1818,12 @@ class LifeOSHomeView extends ItemView {
     return [projects, "05 People/", "06 Writing/", "07 Library/"]
       .some((folder) => file.path.startsWith(folder)) &&
       (this.includeExamples || !this.isExample(this.getFrontmatter(file)));
+  }
+
+  // Path of a daily, weekly, quarterly or retreat note, whichever digits its name uses.
+  periodPath(folder, name) {
+    const plain = `${folder}/${name}.md`, local = `${folder}/${localDigits(name)}.md`;
+    return local !== plain && !this.fileExists(plain) && this.fileExists(local) ? local : plain;
   }
 
   fileExists(path) {
@@ -1794,7 +1886,7 @@ class LifeOSHomeView extends ItemView {
           source.endsWith("/") ? file.path.startsWith(source) : file.path === source
         )
       );
-    const today = moment().format("YYYY-MM-DD");
+    const today = dateText("YYYY-MM-DD");
     const tasks = [];
     const exampleFiles = files.filter((file) => this.isExample(this.getFrontmatter(file)));
     const indexFiles = files.filter((file) => !this.isExample(this.getFrontmatter(file)));
@@ -1831,6 +1923,8 @@ class LifeOSHomeView extends ItemView {
           }
         })
       );
+      const doneLanes = String(this.getConfigFrontmatter().board_done_lanes || "Done,Published,Archive")
+        .split(",").map((lane) => lane.trim().toLowerCase());
       let unresolvedStatuses = 0;
       let malformedItems = 0;
       for (const { file, content, listItems, error } of contents) {
@@ -1838,6 +1932,11 @@ class LifeOSHomeView extends ItemView {
           continue;
         }
         const lines = content.split(/\r?\n/);
+        const isBoard = Boolean(this.getFrontmatter(file)["kanban-plugin"]);
+        const laneOf = (index) => {
+          while (index >= 0 && !/^##\s/.test(lines[index])) index -= 1;
+          return index < 0 ? "" : lines[index].replace(/^##\s+/, "").trim().toLowerCase();
+        };
         for (const item of listItems) {
           if (typeof item.task !== "string") {
             continue;
@@ -1854,6 +1953,10 @@ class LifeOSHomeView extends ItemView {
             continue;
           }
           if (status !== "open") {
+            continue;
+          }
+          // A card in a finished lane is done, even though Kanban leaves its box unticked.
+          if (isBoard && doneLanes.includes(laneOf(lineIndex))) {
             continue;
           }
           const task = this.parseTaskLine(
@@ -1920,7 +2023,7 @@ class LifeOSHomeView extends ItemView {
   taskGroup(task) {
     if (task.overdue) return "overdue";
     if (task.dueToday || task.scheduledToday) return "today";
-    const today = moment().format("YYYY-MM-DD");
+    const today = dateText("YYYY-MM-DD");
     if ((task.due && task.due > today) || (task.scheduled && task.scheduled > today)) return "upcoming";
     return "unscheduled";
   }
@@ -1931,9 +2034,9 @@ class LifeOSHomeView extends ItemView {
     section.createEl("p", { text: "One group per indexed open task. Past scheduled dates without a current due date fall under Other. Partial indexing may omit tasks." });
     for (const [id, label] of [["all", "All"], ["overdue", "Overdue"], ["today", "Today"], ["upcoming", "Upcoming"], ["unscheduled", "Unscheduled / other"]]) {
       const count = this.taskSnapshot?.tasks.filter(task => id === "all" || this.taskGroup(task) === id).length;
-      const button = section.createEl("button", { text: `${label} · ${count ?? "Loading"}`, attr: { "aria-pressed": String(this.focusGroup === id) } });
+      const button = section.createEl("button", { text: `${label} · ${count ?? "Loading"}`, attr: { "aria-pressed": String(this.focusGroup === id), "data-place": `filter ${id}` } });
       button.type = "button";
-      this.registerDomEvent(button, "click", () => { this.focusGroup = id; this.render(); });
+      button.addEventListener("click", () => { this.focusGroup = id; this.render(); });
     }
     const total = this.taskSnapshot?.tasks.length || 0;
     if (total) {
@@ -1943,7 +2046,7 @@ class LifeOSHomeView extends ItemView {
         if (!count) continue;
         const segment = bar.createEl("button", { cls: `life-os-workload-segment is-${id}`, attr: { style: `flex:${count}`, "aria-label": `${label}: ${count} of ${total}`, title: `${label}: ${count} of ${total}` } });
         segment.type = "button";
-        this.registerDomEvent(segment, "click", () => { this.focusGroup = id; this.render(); });
+        segment.addEventListener("click", () => { this.focusGroup = id; this.render(); });
       }
     }
   }
@@ -2006,6 +2109,7 @@ class LifeOSHomeView extends ItemView {
           : task.dueToday || task.scheduledToday
             ? "life-os-task-row is-today"
             : "life-os-task-row",
+        attr: { "data-place": `task ${task.path} ${task.text}` },
       });
       button.type = "button";
       const marker = button.createSpan({ cls: "life-os-task-marker" });
@@ -2016,7 +2120,7 @@ class LifeOSHomeView extends ItemView {
       if (task.high) {
         button.createSpan({ cls: "life-os-task-priority", text: "High" });
       }
-      this.registerDomEvent(button, "click", () => void this.openPath(task.path, task.line));
+      button.addEventListener("click", () => void this.openPath(task.path, task.line));
     }
     this.addButton(section, { icon: "list-checks", label: "All tasks", description: !selected.length ? `View all ${snapshot.tasks.length} indexed open tasks.` : `Showing ${Math.min(selected.length, limit)} of ${selected.length} matching tasks.`, onClick: () => this.openPath("00 Dashboards/Task Dashboard.md") });
   }
@@ -2097,8 +2201,8 @@ class LifeOSHomeView extends ItemView {
       );
     }).length;
 
-    const todayPath = `${paths.daily}/${moment().format("YYYY-MM-DD")}.md`;
-    const weekPath = `${paths.weekly}/${moment().format("gggg-[W]ww")}.md`;
+    const todayPath = this.periodPath(paths.daily, dateText("YYYY-MM-DD"));
+    const weekPath = this.periodPath(paths.weekly, dateText("gggg-[W]ww"));
     const aiReady =
       this.pluginLoaded("agent-client") &&
       this.pluginLoaded("obsidian-local-rest-api");
@@ -2172,7 +2276,7 @@ class LifeOSHomeView extends ItemView {
       text: options.description,
     });
 
-    this.registerDomEvent(button, "click", () => {
+    button.addEventListener("click", () => {
       void options.onClick();
     });
 
@@ -2203,7 +2307,7 @@ class LifeOSHomeView extends ItemView {
 
     if (!(file instanceof TFile)) {
       new Notice(`Life OS could not find ${path}.`);
-      return;
+      return false;
     }
 
     const leaf = this.app.workspace.getLeaf("tab");
@@ -2215,6 +2319,7 @@ class LifeOSHomeView extends ItemView {
       editor.scrollIntoView?.({ from: position, to: position }, true);
     }
     await this.app.workspace.revealLeaf(leaf);
+    return true;
   }
 
   pluginLoaded(id) {

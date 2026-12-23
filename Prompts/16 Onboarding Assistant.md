@@ -21,11 +21,11 @@ tools:
 agents:
   - "claude-code"
   - "codex"
-  - "gemini"
+  - "antigravity"
 tags:
   - prompt
 ---
-Paste the **Prompt** section into any agent that has the `obsidian` MCP tools (Claude Code in the Agent Client panel, Codex, Gemini CLI), or press the button below inside Obsidian.
+Paste the **Prompt** section into any agent that has the `obsidian` MCP tools (Claude Code in the Agent Client panel, Codex, Antigravity CLI), or press the button below inside Obsidian.
 
 ## Button
 ```agent
@@ -47,6 +47,6 @@ Step 3, life theme and values: vault_read 03 Planning/Life Theme.md and Core Val
 Step 4, questions, habits, wheel areas: from Meta/Compass Config.md show the questions list (key and text), the habits list, and the wheel_areas list. Ask what to reword, rename, drop, or add (keys keep their prefix, lowercase, no spaces; 3 to 5 habits). Show the exact new lists; on yes, vault_patch the three frontmatter keys. Say that existing daily notes keep their old keys and that new notes use the new lists.
 Step 5, first daily note: command_execute quickadd:choice:lifeos-daily. Confirm the note was created with the new properties (vault_read it). Tell me: tonight, press the Daily Questions hotkey (Ctrl or Cmd+Shift+Q) with this note open, or run Prompts/02 End of Day Coaching.
 Step 6, example data: find notes tagged example. List them. Explain that dashboards will show empty states without them and that is fine. Ask: delete now, or after a week of real data? On "delete now", vault_delete each file one at a time after listing it (trash, recoverable). Also offer to tick the Setup task in 08 Tasks/Tasks.md.
-Step 7, other agents: if I use Codex or Gemini CLI, point me to AGENTS.md, GEMINI.md, and Guide/19 for the MCP setup, and say the prompt library works the same from those agents.
+Step 7, other agents: if I use Codex or Antigravity CLI, point me to AGENTS.md, GEMINI.md, and Guide/19 for the MCP setup, and say the prompt library works the same from those agents.
 Step 8, close: open_file 00 Dashboards/Compass Dashboard.md and Guide/11 Build Order.md, and quote its rule: one layer for 30 days before adding the next. Write nothing else.
 ```

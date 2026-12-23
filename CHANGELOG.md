@@ -4,6 +4,24 @@ Format: Added, Changed, Templates (manual merge notes), Plugins, Breaking. Semve
 
 ## Unreleased
 
+### Fixed (audit round 2, December 2026)
+- **Your notes:** opening today's, this week's, this quarter's or the retreat note, or creating a record with a name that exists, now opens the existing note. Before, QuickAdd asked what to do and offered "Overwrite file". The setting used a field name that QuickAdd 2.23.0 no longer reads. 1.0.2 has the same fault: there, choose "Do nothing" if QuickAdd asks.
+- The Capture window draws all 16 buttons and each one works. It stopped at the first button, because it called a function that Obsidian windows do not have (reported in issue #2 and pull request #5).
+- "Daily questions" on the Today screen opens today's note first. Templater refused to run without an open note.
+- Guides, prompts and README name Antigravity CLI instead of Gemini CLI, which stopped serving personal logins in June 2026, and give its MCP settings. The setup guide says that the free Claude plan does not include Claude Code. Flatpak and Vault Lens steps match their makers' pages, and the ten videos in `Guide/12` have their titles. Sources: `scripts/FACTS.md`.
+- **Safety:** Claude Code now always asks before `vault_write`, `vault_move`, `vault_copy`, `vault_delete` and `command_execute`, even if your own settings allow them. Other agents do not read this file.
+- Prompts, `AGENTS.md` and guides agree with each other and with the tools: new notes come from the QuickAdd commands, all of which `AGENTS.md` now lists; the health check asks you to look for `.mcp.json`, which the tools cannot see; one approval covers exactly what was shown; Trend Analysis is marked append; Guides 04, 06 and 15 match the shipped habits, wheel areas and `doctor`.
+- Project and person tags keep the letters of every script, so `雨瑶` gives `#p/雨瑶` instead of an empty tag (reported in pull request #1). Templates, Projects dashboard, app and guides use one rule. Tags in existing notes still count. **Templates (manual merge):** `Templates/Project.md`, `Templates/Person.md`, `00 Dashboards/Projects Dashboard.md`.
+- Dates: Home, Plan and Review open when Obsidian runs in Arabic or another language with its own digits; the app moves to the new day after midnight; a weekly note belongs to the quarter that holds most of its days (with weeks that start on Monday, 2026-W01 was filed under 2025-Q4); "On this day" shows past years only.
+- Counts: board cards in a finished lane (`board_done_lanes`) are no longer open or overdue tasks in the app; a new daily note no longer shows its habits as already recorded; custom property prefixes are left out of labels.
+- `habits: []`, `questions: []` and `wheel_areas: []` in Compass Config now mean none. The Projects dashboard's "By quarter" table shows its columns. Compass Config says what else to change when you move a folder. **Templates (manual merge):** `Daily Note.md`, `Weekly Note.md`, `Personal Retreat.md`, `Daily Questions Prompt.md`.
+- The Life OS app stays put while notes change: one redraw per change instead of two, scroll position, keyboard focus and open details are kept, listeners no longer pile up, and a hidden tab waits until you look at it.
+- Contributor steps work as written: build outside the vault with a version, then verify the build. CI runs Node 24 and pins its actions by commit. `scripts/FACTS.md` lists the bundled plugin versions next to the newest ones.
+- README says that the 1.0.2 zip does not have the Life OS application, and warns beside the download to choose "Do nothing" when that zip asks about an existing note.
+- Hidden folders of agent tools (`.agents/`, `.codex/`, `.gemini/`, `.cursor/` and any other), where keys can sit, stay out of git and out of builds. A build now takes only the files listed in `scripts/template/files.txt`, so notes of your own stay out in every folder.
+- Settings the development build had lost are back: eight hotkeys, the two CSS snippets, Web viewer, attachment folder, link updates, property types, Kanban date defaults, Agent Client default agent and export folder. The build now also ships `.claude/settings.json` and `.claude-obsidian.json`, as the README says.
+- The five boards have their documented lanes and note settings again, so the newsletter, video and article idea captures find `## Backlog` (reported in pull request #6). `scripts/verify_shipped_settings.py` compares the guides with the settings in the repository and in every build.
+
 ### Release preparation hardening
 - Skip live personal defaults before staging; rebuild canonical boards empty instead of copying live cards; remove the arbitrary Board.md exemption; reset core machine state and omit local agent directories.
 - Add disposable archive restore verification with checksum, traversal, duplicate-path, file-type, inventory, and per-file integrity checks. Eleven release-safety tests cover core rejection paths.

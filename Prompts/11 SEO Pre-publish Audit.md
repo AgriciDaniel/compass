@@ -16,11 +16,11 @@ tools:
 agents:
   - "claude-code"
   - "codex"
-  - "gemini"
+  - "antigravity"
 tags:
   - prompt
 ---
-Paste the **Prompt** section into any agent that has the `obsidian` MCP tools (Claude Code in the Agent Client panel, Codex, Gemini CLI), or press the button below inside Obsidian.
+Paste the **Prompt** section into any agent that has the `obsidian` MCP tools (Claude Code in the Agent Client panel, Codex, Antigravity CLI), or press the button below inside Obsidian.
 
 ## Button
 ```agent
@@ -39,6 +39,6 @@ Job: pre-publish audit of the writing note I have open.
 2. command_list and confirm the SEO plugin commands exist (expected ids: seo:run-current "Run current note audit", seo:open-current). If they do not, tell me the plugin is off and do the manual checklist in step 4 only.
 3. command_execute seo:run-current, then seo:open-current so the audit panel shows. The audit result is displayed in Obsidian; ask me to paste the findings, or read them if the tool returns them. Do not claim a score you have not seen.
 4. Manual checklist from the note itself: a title under 60 characters; a meta_description under 160 characters that contains the main keyword; slug lowercase with hyphens; exactly one H1 or none (the platform adds one); H2 and H3 in order; every image with alt text; no bare URLs; no "[needs source]" markers left; word count against word_target if present; reading level plain.
-5. Return one table: finding, where, proposed fix (exact text). Do not rename properties; the SEO plugin is configured to read meta_description and slug.
+5. Return one table: finding, where, proposed fix (exact text). Do not rename properties. As shipped, the SEO plugin reads slug but looks for the description under the name description, so it can report a missing description when meta_description is filled. Say so, and mention that Settings → SEO can point it at meta_description.
 6. Apply approved fixes with vault_patch one at a time. Re-run seo:run-current at the end and ask me for the new score. Do not move the board card; Prompts/10 does that when I say the piece is ready.
 ```

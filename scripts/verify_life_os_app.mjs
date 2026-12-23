@@ -101,7 +101,8 @@ const invalidRecordChoices = recordChoiceContracts.filter(
       choice.templatePath === templatePath &&
       choice.folder?.folders?.includes(folder) &&
       choice.fileNameFormat?.format?.includes("{{VALUE:") &&
-      choice.fileExistsMode === "Nothing"
+      choice.fileExistsBehavior?.kind === "apply" &&
+      choice.fileExistsBehavior?.mode === "doNothing"
     );
   }
 );
@@ -155,16 +156,39 @@ check(
   capabilityHits.join(", ")
 );
 
+const fakeDocument = { activeElement: null };
 class FakeElement {
   constructor(tag = "div", options = {}) {
     this.tag = tag;
     this.options = options;
     this.children = [];
     this.handlers = {};
+    this.scrollTop = 0;
+    this.ownerDocument = fakeDocument;
   }
 
+  // As in a browser: emptying loses the scroll position and the focus inside.
   empty() {
+    if (this.contains(fakeDocument.activeElement)) fakeDocument.activeElement = null;
     this.children = [];
+    this.scrollTop = 0;
+  }
+
+  get tagName() { return this.tag.toUpperCase(); }
+  get className() { return this.options.cls || ""; }
+  get textContent() { return (this.ownText ?? this.options.text ?? "") + this.children.map((child) => child.textContent).join(""); }
+  set textContent(text) { this.ownText = text; }
+  getAttribute(name) { return this.options.attr?.[name] ?? null; }
+  contains(other) { return other === this || this.children.some((child) => child.contains(other)); }
+  focus() { fakeDocument.activeElement = this; }
+  // Tag names, [attribute] and details[open], which is all the app asks for.
+  querySelectorAll(selector) {
+    const wanted = selector.split(",").map((part) => part.trim().match(/^([a-z]*)(?:\[([a-z-]+)\])?$/i));
+    return this.children.flatMap((child) => [
+      ...(wanted.some(([, tag, name]) => (!tag || child.tag === tag.toLowerCase()) &&
+        (!name || (name === "open" ? child.open === true : child.getAttribute(name) !== null))) ? [child] : []),
+      ...child.querySelectorAll(selector),
+    ]);
   }
 
   addClass(name) { this.options.cls = `${this.options.cls || ""} ${name}`.trim(); }
@@ -200,11 +224,16 @@ class Component {
   addChild(child) { (this.children ||= new Set()).add(child); }
   removeChild(child) { this.children?.delete(child); }
   registerDomEvent(element, name, handler) {
+    this.registered = (this.registered || 0) + 1;
     element.addEventListener(name, handler);
   }
 
   registerEvent(event) {
     return event;
+  }
+
+  registerInterval(id) {
+    return id;
   }
 }
 
@@ -217,9 +246,9 @@ class ItemView extends Component {
   }
 }
 
-class Modal extends Component {
+// As in Obsidian's API: a Modal is not a Component and has no registerDomEvent.
+class Modal {
   constructor(app) {
-    super();
     this.app = app;
     this.contentEl = new FakeElement();
     Modal.lastOpened = this;
@@ -260,6 +289,16 @@ class TFile {
 
 class Notice {}
 
+// Obsidian sets moment to the app language. In Arabic and others, dates then come out in local digits.
+const clock = {
+  today: "2026-09-09",
+  arabic: false,
+  ticks: [],
+  timers: [],
+  show: (text) => clock.arabic ? text.replace(/[0-9]/g, (digit) => String.fromCharCode(0x660 + Number(digit))) : text,
+  plain: (text) => text.replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x660)),
+};
+
 try {
   const moduleBox = { exports: {} };
   vm.runInNewContext(
@@ -267,6 +306,9 @@ try {
     {
       module: moduleBox,
       exports: moduleBox.exports,
+      setInterval: (callback) => clock.ticks.push(callback),
+      setTimeout: (callback) => clock.timers.push(callback),
+      clearTimeout: (id) => { if (id) clock.timers[id - 1] = () => {}; },
       require(id) {
         if (id !== "obsidian") {
           throw new Error(`Unexpected dependency: ${id}`);
@@ -278,8 +320,8 @@ try {
           Notice,
           Plugin,
           TFile,
-          moment: () => {
-            const date = new Date("2026-09-09T12:00:00Z");
+          moment: Object.assign(() => {
+            const date = new Date(`${clock.today}T12:00:00Z`);
             const api = {
               clone: () => {
                 const cloned = new Date(date.getTime());
@@ -292,7 +334,7 @@ try {
                   },
                   format(format) {
                     if (format === "YYYY-MM-DD") {
-                      return cloned.toISOString().slice(0, 10);
+                      return clock.show(cloned.toISOString().slice(0, 10));
                     }
                     if (format === "ddd") {
                       return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][cloned.getUTCDay()];
@@ -303,17 +345,17 @@ try {
               },
               format(format) {
                 const values = {
-                  "YYYY-MM-DD": "2026-09-09",
+                  "YYYY-MM-DD": clock.today,
                   "gggg-[W]ww": "2026-W37",
                   "YYYY-[Q]Q": "2026-Q3",
                   "[Week] ww": "Week 37",
                   "D MMM": "9 Sep",
                 };
-                return values[format] || "2026-09-09";
+                return clock.show(values[format] || clock.today);
               },
             };
             return api;
-          },
+          }, { localeData: () => ({ firstDayOfWeek: () => 1, preparse: clock.plain, postformat: clock.show }) }),
           setIcon: () => {},
         };
       },
@@ -395,7 +437,7 @@ try {
     ["agent-client", { settings: { defaultAgentId: "synthetic-agent", autoAllowPermissions: false } }],
     ["obsidian-local-rest-api", { settings: {} }],
   ]);
-  const requestedPaths = [];
+  const requestedPaths = [], workspaceEvents = {};
   const fakeLeaf = {
     app: null,
     async setViewState(state) {
@@ -431,6 +473,7 @@ try {
       },
     },
     workspace: {
+      on: (name, handler) => { (workspaceEvents[name] ||= []).push(handler); },
       getLeavesOfType: () => [],
       getLeaf: () => fakeLeaf,
       onLayoutReady: (callback) => callback(),
@@ -756,12 +799,83 @@ try {
       editorCalls[0]?.[1]?.line === 6
   );
 
-  plugin.openCapture();
+  const attempt = async (action) => {
+    try { return await action(); } catch (error) { return error; }
+  };
+  const captureError = await attempt(() => plugin.openCapture());
   check(
     "capture modal renders three action groups",
     (Modal.lastOpened?.contentEl.children || []).filter((child) =>
       treeHasClass(child, "life-os-capture-section")
-    ).length === 3
+    ).length === 3,
+    captureError?.message
+  );
+  const everyElement = (element) => [element, ...element.children.flatMap(everyElement)];
+  const labelOf = (button) => everyElement(button).find((element) => element.options.cls === "life-os-action-label")?.options.text;
+  const captureButtons = () => everyElement(Modal.lastOpened.contentEl).filter((element) => element.tag === "button");
+  // Expected routes come from QuickAdd's own settings, not from the menu under test.
+  const expectedRoutes = quickAdd.choices
+    .filter((choice) => choice.type === "Capture" || choice.id.startsWith("lifeos-new-"))
+    .map((choice) => `quickadd:choice:${choice.id}`).sort();
+  const ranRoutes = [], stillOpen = [];
+  const executeCommand = fakeApp.commands.executeCommandById;
+  for (let index = 0; index < expectedRoutes.length; index += 1) {
+    await attempt(() => plugin.openCapture());
+    const button = captureButtons()[index];
+    fakeApp.commands.executeCommandById = (id) => {
+      ranRoutes.push(id);
+      if (Modal.lastOpened.contentEl.children.length) stillOpen.push(id);
+      return true;
+    };
+    await attempt(() => button.handlers.click());
+  }
+  fakeApp.commands.executeCommandById = executeCommand;
+  check(
+    "every capture button closes the window, then runs its own command",
+    expectedRoutes.length === 16 && ranRoutes.slice().sort().join() === expectedRoutes.join() && !stillOpen.length,
+    `${ranRoutes.length} of ${expectedRoutes.length} ran`
+  );
+
+  // Templater refuses the prompt without an open note, so today's note has to come first.
+  const pressDailyQuestions = async (screenView) => {
+    const events = [];
+    const { openPath, runCommand } = screenView;
+    const leaf = { view: {}, openFile: async (file) => { await null; events.push(`open ${file.path}`); } };
+    const normalLeaf = fakeApp.workspace.getLeaf;
+    fakeApp.workspace.getLeaf = () => leaf;
+    screenView.runCommand = (id) => { events.push(id); return true; };
+    const holder = new FakeElement();
+    screenView.renderTodayLive(holder);
+    const button = everyElement(holder).find((element) => element.tag === "button" && labelOf(element) === "Daily questions");
+    await attempt(() => button?.handlers.click());
+    await new Promise((resolve) => setImmediate(resolve));
+    Object.assign(screenView, { openPath, runCommand });
+    fakeApp.workspace.getLeaf = normalLeaf;
+    return { button, events };
+  };
+  const todayPath = "01 Journal/Daily/2026-09-09.md";
+  fakeFiles.push(new TFile(todayPath));
+  const evening = await pressDailyQuestions(view);
+  check(
+    "Daily questions opens today's note before the prompt",
+    evening.events.join(" > ") === `open ${todayPath} > templater-obsidian:Templates/Daily Questions Prompt.md`,
+    evening.button ? evening.events.join(" > ") : "button not found"
+  );
+  fakeFiles.pop();
+  // The note was there when the screen was drawn and is gone when the button is pressed.
+  const lookup = fakeApp.vault.getAbstractFileByPath, getTodayData = view.getTodayData;
+  view.getTodayData = () => {
+    const today = getTodayData.call(view);
+    fakeApp.vault.getAbstractFileByPath = (path) => path === todayPath ? null : lookup(path);
+    return { ...today, exists: true };
+  };
+  const vanished = await pressDailyQuestions(view);
+  Object.assign(view, { getTodayData });
+  fakeApp.vault.getAbstractFileByPath = lookup;
+  check(
+    "Daily questions does not run when today's note cannot be opened",
+    Boolean(vanished.button) && vanished.events.length === 0,
+    vanished.button ? vanished.events.join(" > ") : "button not found"
   );
   fakeLeaf.view = view;
   fakeApp.workspace.getLeavesOfType = () => [fakeLeaf];
@@ -781,6 +895,253 @@ try {
   check("record counters exclude templates and build copies",
     !view.isDomainRecord(new TFile("Templates/Project.md")) &&
     !view.isDomainRecord(new TFile("build/04 Projects/Project.md")));
+  const savedConfig = metadata.get("Meta/Compass Config.md"), savedNote = metadata.get(todayPath);
+  const cardTask = (heading, due) => `## ${heading}\n- [ ] ${heading} card 📅 ${due}`;
+  const boardPath = "06 Writing/Articles/Board.md";
+  fakeFiles.push(new TFile(boardPath));
+  metadata.set(boardPath, { "kanban-plugin": "board" });
+  fileContents.set(boardPath, [cardTask("Drafting", "2026-09-01"), cardTask("Published", "2026-09-01"), cardTask("Shipped", "2026-09-01")].join("\n"));
+  listItems.set(boardPath, [taskItem(" ", 1), taskItem(" ", 3), taskItem(" ", 5)]);
+  const boardTasks = async (lanes) => {
+    metadata.set("Meta/Compass Config.md", { ...savedConfig, ...(lanes ? { board_done_lanes: lanes } : {}) });
+    return (await view.loadTaskSnapshot()).tasks.filter((task) => task.path === boardPath).map((task) => task.text).join();
+  };
+  metadata.set(boardPath, {});
+  check("a Done heading in an ordinary note hides nothing", await boardTasks() === "Drafting card,Published card,Shipped card", await boardTasks());
+  metadata.set(boardPath, { "kanban-plugin": "board" });
+  check("cards in finished lanes are not open tasks", await boardTasks() === "Drafting card,Shipped card", await boardTasks());
+  check("finished lanes follow board_done_lanes", await boardTasks("Shipped, done") === "Drafting card,Published card", await boardTasks("Shipped, done"));
+  fakeFiles.pop();
+
+  metadata.set("Meta/Compass Config.md", { dq_prefix: "q_", habit_prefix: "h_", wheel_prefix: "w_" });
+  check("labels drop the prefixes set in Compass Config",
+    ["q_focus", "h_long_walk", "w_health"].map((key) => view.formatPropertyLabel(key)).join() === "Focus,Long Walk,Health",
+    view.formatPropertyLabel("q_focus"));
+  metadata.set("Meta/Compass Config.md", { questions: [{ key: "dq_goals", text: "Goals?" }], habits: ["habit_a", "habit_b"] });
+  metadata.set(todayPath, { dq_goals: null, habit_a: false, habit_b: false });
+  check("a new note does not count its default habits as recorded",
+    view.getTodayData().habitRecorded === 0 && view.summarizeDailyProperties(metadata.get(todayPath), ["dq_goals"], ["habit_a", "habit_b"]).recorded === 0);
+  metadata.set(todayPath, { dq_goals: null, habit_a: true, habit_b: false });
+  check("an unchecked habit counts once the note is in use",
+    view.getTodayData().habitRecorded === 2 && view.summarizeDailyProperties(metadata.get(todayPath), ["dq_goals"], ["habit_a", "habit_b"]).recorded === 2);
+
+  metadata.set("Meta/Compass Config.md", savedConfig);
+  metadata.set(todayPath, { dq_goals: 8, habit_a: true });
+  clock.arabic = true;
+  const arabicScreens = [];
+  for (const screenName of ["home", "today", "plan", "review", "focus"]) {
+    view.activeScreen = screenName;
+    const error = await attempt(() => view.render());
+    if (error) arabicScreens.push(`${screenName}: ${error}`);
+  }
+  check("screens draw when Obsidian shows dates in Arabic digits", !arabicScreens.length, arabicScreens.join(", "));
+  const arabicName = `01 Journal/Daily/${clock.show("2026-09-09")}.md`;
+  const seen = [];
+  for (const name of [todayPath, arabicName]) {
+    const lookupAll = fakeApp.vault.getAbstractFileByPath;
+    fakeApp.vault.getAbstractFileByPath = (wanted) => /Daily/.test(wanted) ? (wanted === name ? new TFile(name) : null) : lookupAll(wanted);
+    const listAll = fakeApp.vault.getMarkdownFiles;
+    fakeApp.vault.getMarkdownFiles = () => [new TFile(name)];
+    metadata.set(name, { dq_goals: 8, habit_a: true });
+    const data = await attempt(() => view.getTodayData()), analytics = await attempt(() => view.getAnalytics());
+    seen.push(data.path === name && data.exists, analytics?.scored === 1);
+    fakeApp.vault.getMarkdownFiles = listAll;
+    fakeApp.vault.getAbstractFileByPath = lookupAll;
+  }
+  check("today's note is found with plain and with Arabic digits in its name", seen.every(Boolean), seen.join());
+  check("tasks are dated correctly in Arabic", (await view.loadTaskSnapshot()).tasks.filter((task) => task.overdue).length === 0);
+  clock.arabic = false;
+
+  let refreshes = 0;
+  const { queueRefresh } = view;
+  view.queueRefresh = () => { refreshes += 1; };
+  view.render();
+  clock.ticks.forEach((tick) => tick());
+  const beforeMidnight = refreshes;
+  clock.today = "2026-09-10";
+  clock.ticks.forEach((tick) => tick());
+  check("the app moves to the new day after midnight", clock.ticks.length > 0 && beforeMidnight === 0 && refreshes === 1, `${clock.ticks.length} timers, ${refreshes} refreshes`);
+  clock.today = "2026-09-09";
+  Object.assign(view, { queueRefresh });
+  metadata.set("Meta/Compass Config.md", savedConfig);
+  metadata.set(todayPath, savedNote);
+
+  const drawn = [];
+  const { render: drawScreen } = view;
+  view.render = function (...args) { drawn.push(this.activeScreen); return drawScreen.apply(this, args); };
+  const settle = async () => {
+    for (const timer of clock.timers.splice(0)) timer();
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  view.activeScreen = "review";
+  view.render();
+  const registeredBefore = view.registered || 0;
+  drawn.length = 0;
+  for (let index = 0; index < 5; index += 1) { view.queueRefresh(); await settle(); }
+  check("a vault change redraws the screen once", drawn.length === 5, `${drawn.length} redraws for 5 changes`);
+  check("redrawing does not pile up listeners", (view.registered || 0) === registeredBefore, `${(view.registered || 0) - registeredBefore} more`);
+  drawn.length = 0;
+  view.contentEl.isShown = () => false;
+  view.queueRefresh();
+  await settle();
+  check("a hidden view waits", drawn.length === 0, `${drawn.length} redraws`);
+  // Clicking its tab fires the first event; opening a closed sidebar or closing a split fires the second.
+  for (const event of ["active-leaf-change", "layout-change"]) {
+    view.contentEl.isShown = () => false;
+    view.queueRefresh();
+    await settle();
+    drawn.length = 0;
+    view.contentEl.isShown = () => true;
+    (workspaceEvents[event] || []).forEach((handler) => handler());
+    await settle();
+    check(`a hidden view catches up on ${event}`, drawn.length === 1, `${drawn.length} redraws`);
+  }
+  delete view.contentEl.isShown;
+
+  // Where the reader was: scroll, focus and open details, on a redraw caused by something else.
+  const realSnapshot = view.taskSnapshot;
+  const task = (text, path = "08 Tasks/Tasks.md", more = {}) => ({ text, path, line: 1, due: "", scheduled: "", overdue: true, ...more });
+  const showTasks = (...tasks) => { view.taskSnapshot = { ...realSnapshot, tasks, state: "ready", error: "" }; };
+  const focusOn = (text) => everyElement(view.contentEl).find((element) => element.tag === "button" && element.textContent.includes(text)).focus();
+  const focusedText = () => fakeDocument.activeElement?.textContent || "nothing";
+  const seven = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"].map((name) => task(name));
+  view.activeScreen = "home";
+  view.render();
+  view.contentEl.scrollTop = 300;
+  view.render();
+  check("scroll survives a redraw of the same screen", view.contentEl.scrollTop === 300, String(view.contentEl.scrollTop));
+  view.activeScreen = "focus";
+  view.render();
+  check("another screen starts at the top", view.contentEl.scrollTop === 0, String(view.contentEl.scrollTop));
+  showTasks(...seven);
+  view.render();
+  focusOn("Two");
+  view.render();
+  check("focus stays on the same task", focusedText().includes("Two"), focusedText());
+  showTasks(...seven.filter((item) => item.text !== "One"));
+  view.render();
+  check("focus follows a task that moved up", focusedText().includes("Two"), focusedText());
+  showTasks(...seven.filter((item) => !["One", "Two"].includes(item.text)), task("Eight"));
+  view.render();
+  check("focus never moves to another task", focusedText() === "nothing", focusedText());
+  showTasks(task("Call Bob", "04 Projects/A.md"));
+  view.render();
+  focusOn("Call Bob");
+  showTasks(task("Call Bob", "04 Projects/B.md"));
+  view.render();
+  check("focus never moves to a task with the same words in another note", focusedText() === "nothing", focusedText());
+  // The same words twice in one note: nothing tells them apart, so neither gets the focus.
+  const twins = [task("Twin"), task("Twin", "08 Tasks/Tasks.md", { line: 9 })];
+  const twinRows = () => everyElement(view.contentEl).filter((element) => element.tag === "button" && element.textContent.includes("Twin"));
+  showTasks(...twins);
+  view.render();
+  twinRows()[1].focus();
+  view.render();
+  const amongTwins = focusedText();
+  twinRows()[0].focus();
+  showTasks(twins[1]);
+  view.render();
+  check("focus is dropped when two tasks cannot be told apart", amongTwins === "nothing" && focusedText() === "nothing", `${amongTwins}, ${focusedText()}`);
+
+  view.activeScreen = "people";
+  const discussed = (path) => task("Ask about Friday #p/person", path, { discuss: true });
+  showTasks(discussed("04 Projects/A.md"));
+  view.render();
+  focusOn("Ask about Friday");
+  showTasks(discussed("04 Projects/B.md"));
+  view.render();
+  check("focus never moves to a conversation from another note", focusedText() === "nothing", focusedText());
+  focusOn("tagged open");
+  const cardText = focusedText();
+  showTasks(discussed("04 Projects/B.md"), task("Second #p/person"));
+  view.render();
+  check("a note card keeps focus when its counts change", focusedText() !== cardText && focusedText().includes("2 tagged open"), focusedText());
+
+  view.activeScreen = "focus";
+  view.render();
+  focusOn("Overdue · 2");
+  showTasks(task("Only one"));
+  view.render();
+  check("a filter keeps focus when its count changes", focusedText() === "Overdue · 1", focusedText());
+  view.activeScreen = "review";
+  view.render();
+  focusOn("Include samples");
+  fakeDocument.activeElement.handlers.click();
+  check("the samples switch keeps focus when its label changes", focusedText() === "Samples on", focusedText());
+  view.includeExamples = false;
+  const details = () => everyElement(view.contentEl).find((element) => element.className === "life-os-chart-details");
+  view.render();
+  details().open = true;
+  view.render();
+  check("open details stay open", details().open === true);
+  const viewOptions = () => everyElement(view.contentEl).find((element) => element.className === "life-os-display-options");
+  viewOptions().open = true;
+  view.activeScreen = "library";
+  view.render();
+  check("open details do not follow to another screen", Boolean(viewOptions()) && !viewOptions().open);
+
+  view.taskSnapshot = realSnapshot;
+  let reads = 0;
+  view.loadTaskSnapshot = async () => { reads += 1; return realSnapshot; };
+  view.activeScreen = "brain";
+  view.render();
+  clock.today = "2026-09-10";
+  for (let minute = 0; minute < 5; minute += 1) { clock.ticks.forEach((tick) => tick()); await settle(); }
+  check("after midnight the Brain screen reads the tasks once", reads === 1, `${reads} reads in 5 minutes`);
+  clock.today = "2026-09-09";
+  delete view.loadTaskSnapshot;
+  view.activeScreen = "home";
+  delete view.render;
+  view.render();
+
+  // One tag rule in five places: both templates, the Projects dashboard, the app and the guide text.
+  const tagCases = {
+    "Compass 2.0: Launch!": "compass-2-0-launch", "Café Müller": "café-müller", "雨瑶": "雨瑶", "Иван Петров": "иван-петров",
+    "مشروع جديد": "مشروع-جديد", "हिन्दी नोट": "हिन्दी-नोट", "Cafe\u0301": "café", "A计划": "a计划",
+  };
+  const templateTags = (name, title) => [...read(path.join(root, name)).matchAll(/<% (tp\.file\.title\S.*?) %>/g)]
+    .map((match) => vm.runInNewContext(match[1], { tp: { file: { title } } }));
+  const wrongTags = [];
+  for (const [title, slug] of Object.entries(tagCases)) {
+    for (const [name, count] of [["Templates/Project.md", 4], ["Templates/Person.md", 4]]) {
+      const made = templateTags(name, title);
+      if (made.length !== count || made.some((tag) => tag !== slug)) wrongTags.push(`${name} ${title}: ${made[0]}`);
+    }
+  }
+  check("templates keep letters of every script in tags", !wrongTags.length, wrongTags.join(", "));
+
+  const list = (items) => Object.assign([...items], { where: (test) => list(items.filter(test)), sort: () => list(items), map: (change) => items.map(change) });
+  const dashboardRows = (titles, tasks) => {
+    const rows = [];
+    const code = read(path.join(root, "00 Dashboards/Projects Dashboard.md")).match(/```dataviewjs\n([\s\S]*?)```/)[1];
+    const projects = titles.map((name) => ({ type: "project", status: "active", file: { name, path: `04 Projects/${name}.md`, link: name } }));
+    vm.runInNewContext(code, { dv: {
+      page: () => ({}),
+      pages: (source) => source ? list(projects) : { where: () => ({ file: { tasks: list(tasks) } }) },
+      table: (_, made) => rows.push(...made),
+    } });
+    return Object.fromEntries(rows.map((row) => [row[0], row[5]]));
+  };
+  const appRows = (titles, tasks) => {
+    const before = view.taskSnapshot, files = titles.map((name) => new TFile(`04 Projects/${name}.md`));
+    fakeFiles.push(...files);
+    view.taskSnapshot = { tasks: tasks.map((task) => ({ text: `Task ${task.tags.join(" ")}` })), state: "ready", error: "" };
+    const counts = Object.fromEntries(titles.map((name, index) => [name, view.tasksForRecord(files[index], "project").length]));
+    view.taskSnapshot = before;
+    fakeFiles.splice(-files.length);
+    return counts;
+  };
+  const tagged = (...tags) => tags.map((tag) => ({ completed: false, tags: [`#project/${tag}`] }));
+  for (const [place, count] of [["dashboard", dashboardRows], ["app", appRows]]) {
+    const titles = Object.keys(tagCases);
+    const counts = count(titles, tagged(...Object.values(tagCases)));
+    check(`${place} finds tasks tagged in every script`, titles.every((title) => counts[title] === 1), JSON.stringify(counts));
+    check(`${place} still finds tags made before this change`, count(["Café Müller"], tagged("caf-m-ller"))["Café Müller"] === 1);
+    const shared = count(["A计划", "A"], tagged("a", "a计划"));
+    check(`${place} does not give one project's tasks to another`, shared["A计划"] === 1 && shared.A === 1, JSON.stringify(shared));
+    check(`${place} gives no tasks to a title without letters`, count(["!!!"], [{ completed: false, tags: ["#project/"] }])["!!!"] === 0);
+  }
+
   view.activeScreen = "home";
   view.render();
   const findText = (element, text) => element.options?.text === text ? element :

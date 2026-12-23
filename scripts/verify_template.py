@@ -22,7 +22,10 @@ def main():
     def check(name, ok, detail=""):
         results.append((name, bool(ok), detail))
     # Reject machine-local input before loading document contents or diagnostics.
-    local_markers = sum(os.path.exists(os.path.join(root, p)) for p in (".vault-meta", ".mcp.json", ".claude/settings.local.json"))
+    local_markers = sum(os.path.exists(os.path.join(root, p)) for p in (".vault-meta", ".mcp.json", ".agents", ".claude/settings.local.json"))
+    # Agent tools keep settings and keys in hidden folders. Only the template's own hidden names are expected here.
+    known = {".obsidian", ".claude", ".claude-obsidian.json", ".gitignore", ".mcp.example.json", ".git", ".github", ".raw"}
+    local_markers += sum(name.startswith(".") and name not in known for name in os.listdir(root))
     settings_risk = False
     for plugin in ("obsidian-local-rest-api", "agent-client"):
         p = os.path.join(root, ".obsidian/plugins", plugin, "data.json")
@@ -47,6 +50,9 @@ def main():
             sys.exit(1)
         for f in fs: files.append(os.path.relpath(os.path.join(r, f), root))
     files.sort()
+    shipped_hidden = re.compile(r"\.obsidian/|(\.claude/settings\.json|\.claude-obsidian\.json|\.gitignore|\.mcp\.example\.json|(.*/)?\.gitkeep)$")
+    strays = [f for f in files if (f.startswith(".") and not shipped_hidden.match(f)) or any(p.startswith(".") and p != ".gitkeep" for p in f.split("/")[1:])]
+    check("no hidden files beyond the template's own", not strays, ", ".join(strays[:5]))
     check("no case-insensitive path collisions", len({p.casefold() for p in files}) == len(files))
     manifest_path = os.path.join(root, "MANIFEST.sha256")
     manifest_ok = os.path.isfile(manifest_path)
@@ -106,6 +112,16 @@ def main():
         check("Assistant context and send gate", r.returncode == 0, (r.stdout + r.stderr)[-500:])
     else:
         check("Assistant context and send gate", False, "Assistant contract verifier missing")
+    # each gate below runs on the built copy itself, so a setting lost in the build fails here
+    for runner, script, label in [("node", "verify_quickadd_existing_notes.mjs", "QuickAdd keeps existing notes"),
+                                  (sys.executable, "verify_shipped_settings.py", "Shipped settings match the guides"),
+                                  ("node", "verify_note_templates.mjs", "Note templates behave")]:
+        gate = os.path.join(root, "scripts", script)
+        if os.path.exists(gate):
+            r = subprocess.run([runner, gate, root], capture_output=True, text=True)
+            check(label, r.returncode == 0, (r.stdout + r.stderr)[-500:])
+        else:
+            check(label, False, "scripts/%s missing" % script)
     # notices match manifests
     notices = texts.get("THIRD_PARTY_NOTICES.md", "")
     for pid in ids:
@@ -144,7 +160,7 @@ def main():
     for rel, t in texts.items():
         if rel.startswith("01 Journal/Weekly/"):
             m = re.search(r"^week:\s*(\S+)", t, re.M); check("weekly note week property matches name: %s" % rel, m and m.group(1) == os.path.basename(rel)[:-3])
-    for bad in ["wiki/concepts", "wiki/sources", "wiki/entities", "wiki/questions", ".vault-meta", ".raw", ".mcp.json", ".claude/settings.local.json", ".obsidian/plugins/agent-client/sessions", "Untitled.canvas", "08 Tasks/Untitled.base", "Guide/18 Distribution Checklist.md"]:
+    for bad in ["wiki/concepts", "wiki/sources", "wiki/entities", "wiki/questions", ".vault-meta", ".raw", ".mcp.json", ".agents", ".claude/settings.local.json", ".obsidian/plugins/agent-client/sessions", "Untitled.canvas", "08 Tasks/Untitled.base", "Guide/18 Distribution Checklist.md"]:
         check("absent: %s" % bad, not exists(bad))
     for led in ["wiki/meta/ledgers/source-ledger.json", "wiki/meta/ledgers/claim-ledger.json"]:
         d = load(led); check("ledger empty: %s" % led, d is not None and not (d.get("sources") or d.get("claims")))

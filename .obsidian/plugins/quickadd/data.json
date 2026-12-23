@@ -387,8 +387,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-weekly",
@@ -417,8 +419,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-quarterly",
@@ -447,8 +451,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-retreat",
@@ -477,8 +483,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-new-project",
@@ -507,8 +515,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-new-person",
@@ -537,8 +547,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-new-newsletter",
@@ -567,8 +579,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-new-video",
@@ -597,8 +611,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-new-article",
@@ -627,8 +643,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-new-course-lesson",
@@ -657,8 +675,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-new-book",
@@ -687,8 +707,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     },
     {
       "id": "lifeos-new-study-note",
@@ -717,8 +739,10 @@
         "focus": true
       },
       "openFileInMode": "default",
-      "fileExistsMode": "Nothing",
-      "setFileExistsBehavior": true
+      "fileExistsBehavior": {
+        "kind": "apply",
+        "mode": "doNothing"
+      }
     }
   ],
   "templateFolderPaths": [
