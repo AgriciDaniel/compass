@@ -48,7 +48,7 @@ A sanitized local candidate passed 165 template checks. Its ZIP sidecar and embe
 
 ## Development checks, 2026-12-23
 
-On a build made from this repository: Life OS application 0.20.0 passed 84 static and mock-runtime checks, the template verifier passed 172, and 17 release-safety tests passed. The bundled QuickAdd's own code kept an existing note for all 12 template choices. The dashboard and Brain browser fixtures passed, now including scroll, focus and redraw behavior. All of this used synthetic notes and stand-ins for Obsidian's API. Nothing was clicked in Obsidian itself, so the checklist above is unchanged.
+On a build made from this repository: Life OS application 0.20.0 passed 97 static and mock-runtime checks, the template verifier passed 173, and 19 release-safety tests passed. The bundled QuickAdd's own code kept an existing note for all 12 template choices. The dashboard and Brain browser fixtures passed, now including scroll, focus and redraw behavior. All of this used synthetic notes and stand-ins for Obsidian's API. Nothing was clicked in Obsidian itself, so the checklist above is unchanged.
 
 ## User-reported testing
 

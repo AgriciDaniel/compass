@@ -23,7 +23,7 @@ Video by Mike Schmitz, Practical PKM (published 2026-06-26). Compass is an indep
 
 ## Quick start
 
-1. Clone this repository, or use Code, then Download ZIP. The repository root is the vault. The 1.0.2 zip under Releases is older and does not have the Life OS application shown in the demo.
+1. Download the zip from Releases, or clone this repository. The repository root is the vault. The 1.0.2 zip does not have the Life OS application shown in the demo; the clone does, as a development candidate.
 2. Open the folder in Obsidian (Open folder as vault).
 3. When Obsidian asks about Restricted mode, click **Turn off**. Then run the command **Reload app without saving** so the ten community plugins and Life OS light up. Life OS opens automatically after reload.
 4. Open `00 Dashboards/Setup.md`. It checks itself and tells you what is left.

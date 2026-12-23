@@ -37,7 +37,6 @@ RETIRED = {
     "and a Claude account or API key": "the free Claude plan does not include Claude Code",
     "maintainer-documented alternative": "the plugin documents AppImage or .deb instead of Flatpak",
     "51736": "the Vault Lens quickstart now says 51361",
-    "Download the zip from Releases, or clone this repository.": "the 1.0.2 zip does not have the Life OS application",
     "titles not verified": "the video titles are known",
 }
 
@@ -66,6 +65,10 @@ def problems(root):
         except ValueError:
             found.append("%s is not valid JSON" % rel)
             return {}
+
+    start = text("README.md").split("## Quick start")[-1].split("\n2. ")[0]
+    expect("Download the zip from Releases, or clone this repository." in start, "README quick start does not offer both the release zip and a clone")
+    expect("1.0.2 zip does not have the Life OS application" in start, "README quick start does not say what the release zip lacks")
 
     # Hotkeys: the table in Guide/02 and hotkeys.json say the same, both ways.
     promised = {}
