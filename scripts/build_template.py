@@ -14,6 +14,15 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIVE = os.path.dirname(HERE)
 
+# Only these names at the top of the vault ship. Anything else stays out: agent tools keep settings and
+# keys in folders of their own, and a live vault has private folders nobody listed here.
+TOP_LEVEL = (
+    "00 Dashboards", "01 Journal", "02 Retreats", "03 Planning", "04 Projects", "05 People", "06 Writing", "07 Library", "08 Tasks", "09 Reading",
+    "Guide", "Meta", "Prompts", "Templates", "inbox", "scripts", "wiki", ".obsidian", ".gitignore", ".mcp.example.json",
+    "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "CREDITS.md", "GEMINI.md", "LICENSE", "LICENSE-GUIDE.md",
+    "README.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md",
+)
+# Within those, these stay out too.
 DROP_GLOBS = [
     ".directory", ".claude", ".claude/*", ".claude-obsidian.json", ".github", ".github/*",
     "Guide/18 Distribution Checklist.md",
@@ -53,7 +62,11 @@ def empty_board(rel):
 def dropped(rel):
     if rel.startswith("Meta/attachments/"):
         return not (os.path.basename(rel) in (".gitkeep",) or os.path.basename(rel).startswith("cover."))
-    return any(fnmatch.fnmatch(rel, g) for g in DROP_GLOBS)
+    return hidden(rel) or any(fnmatch.fnmatch(rel, g) for g in DROP_GLOBS)
+
+def hidden(rel):
+    """A name starting with a dot at any depth, except the few that belong to the template."""
+    return any(part.startswith(".") and part != ".gitkeep" and not (depth == 0 and part in TOP_LEVEL) for depth, part in enumerate(rel.split("/")))
 
 def has_example_tag(path):
     try:
@@ -71,6 +84,8 @@ def copy_tree(live, out):
         dirs[:] = [d for d in dirs if not dropped(os.path.join(rel_root, d) if rel_root else d)]
         if any(os.path.islink(os.path.join(root, d)) for d in dirs):
             raise ValueError("Package source contains a symbolic-link directory")
+        if not rel_root:
+            dirs[:] = [d for d in dirs if d in TOP_LEVEL]
         for f in files:
             rel = os.path.join(rel_root, f) if rel_root else f
             if dropped(rel):
@@ -78,6 +93,8 @@ def copy_tree(live, out):
             source = os.path.join(root, f)
             if os.path.islink(source) or not stat.S_ISREG(os.stat(source).st_mode):
                 raise ValueError("Package source contains a non-regular file")
+            if not rel_root and f not in TOP_LEVEL:
+                continue
             default = Path(HERE, "template", "defaults", rel)
             if default.is_file():
                 # Never stage personal values before replacing them with defaults.

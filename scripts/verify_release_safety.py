@@ -4,6 +4,7 @@ import importlib.util
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -117,10 +118,11 @@ class ReleaseSafety(unittest.TestCase):
         (self.live / ".agents/nested").mkdir(parents=True)
         for name in ["mcp_config.json", "mcp_config.json.bak", "nested/mcp_config.json"]:
             (self.live / ".agents" / name).write_text(json.dumps({"key": PRIVATE_SENTINEL}))
-        (self.live / "kept.md").write_text("synthetic")
+        (self.live / "Guide").mkdir()
+        (self.live / "Guide/kept.md").write_text("synthetic")
         self.output.mkdir()
         builder.copy_tree(str(self.live), str(self.output))
-        self.assertTrue((self.output / "kept.md").is_file())
+        self.assertTrue((self.output / "Guide/kept.md").is_file())
         self.assertEqual([p.as_posix() for p in self.output.rglob("*") if ".agents" in p.parts], [])
         result = subprocess.run([sys.executable, str(HERE / "verify_template.py"), str(self.live)], text=True, capture_output=True)
         self.assertEqual(result.returncode, 1)
@@ -160,12 +162,59 @@ class MaintainerDocs(unittest.TestCase):
     def test_docs_never_verify_the_checkout(self):
         for name, text in self.docs():
             self.assertNotRegex(text, r"verify_template\.py \.(?![./\w])", name + ": only a build has a manifest, so this always fails")
+    # Where agent tools keep settings, sessions and keys inside a project. A name nobody has thought of
+    # yet stands at the end: the rules allow known names, they do not chase new ones.
+    AGENT_FILES = [
+        ".mcp.json", ".claude/settings.local.json", ".claude/agents/private.md", ".agents/mcp_config.json", ".codex/config.toml", ".codex/auth.json",
+        ".gemini/settings.json", ".gemini/config/mcp_config.json", ".cursor/mcp.json", ".cursor/rules/private.mdc", ".vscode/mcp.json",
+        ".opencode/config.json", ".kiro/settings/mcp.json", ".vibe/config.toml", ".hermes/config.yaml", ".env", ".env.local",
+        "Guide/.codex/config.toml", "mcp.json", "mcp_config.json", "opencode.json", "opencode.jsonc", ".tool-of-next-year/keys.json",
+    ]
+    def git(self, *arguments):
+        return subprocess.run(["git", *arguments], cwd=self.root, text=True, capture_output=True)
     @unittest.skipUnless((HERE.parent / ".git").exists(), "needs a git checkout")
     def test_git_ignores_files_that_hold_keys(self):
-        for file in [".mcp.json", ".claude/settings.local.json", ".agents/mcp_config.json"]:
-            ignored = subprocess.run(["git", "check-ignore", "-q", "--no-index", file], cwd=self.root).returncode
-            self.assertEqual(ignored, 0, file + " could be committed")
-            self.assertEqual(subprocess.run(["git", "ls-files", file], cwd=self.root, text=True, capture_output=True).stdout, "")
+        for file in self.AGENT_FILES:
+            with self.subTest(file=file):
+                self.assertEqual(self.git("check-ignore", "-q", "--no-index", file).returncode, 0, file + " could be committed")
+                self.assertEqual(self.git("ls-files", file).stdout, "")
+        self.assertEqual(self.git("ls-files", "--cached", "--ignored", "--exclude-standard").stdout, "", "a file of the template is ignored")
+    def test_nothing_private_reaches_the_build_or_the_zip(self):
+        marker = "-".join(["SYNTHETIC", "MARKER", "7F3A"])  # joined here, because this file ships too
+        private = self.AGENT_FILES + [
+            "Finances/accounts.md", "private note.md", ".obsidian/.hidden/state.json", ".obsidian/private.json", ".obsidian/workspace.json",
+            ".obsidian/plugins/quickadd/.env", ".obsidian/plugins/unknown-plugin/data.json", ".obsidian/plugins/agent-client/sessions/one.json",
+            "Meta/Agent Chats/chat.md", "Meta/attachments/photo.txt", "01 Journal/Daily/2020-01-01.md", "05 People/Private.md", "inbox/clip.md", "wiki/sources/private.md",
+        ]
+        with tempfile.TemporaryDirectory(prefix="life-os-marker-") as temp:
+            live, out = pathlib.Path(temp, "live"), pathlib.Path(temp, "out")
+            shutil.copytree(self.root, live, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+            for file in private:
+                target = live / file
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(json.dumps({"note": marker}))
+            built = subprocess.run([sys.executable, str(HERE / "build_template.py"), "--live", str(live), "--out", str(out), "--name", "Marked", "--version", "1.1.0", "--zip"],
+                                   text=True, capture_output=True)
+            self.assertEqual(built.returncode, 0, built.stdout[-600:] + built.stderr[-600:])
+            files = [file for file in (out / "Marked").rglob("*") if file.is_file()]
+            self.assertGreater(len(files), 200)
+            self.assertEqual([str(file.relative_to(out)) for file in files if marker.encode() in file.read_bytes()], [])
+            with zipfile.ZipFile(out / "Marked-template-v1.1.0.zip") as bundle:
+                self.assertEqual([name for name in bundle.namelist() if marker.encode() in bundle.read(name)], [])
+            # The verifier is a second lock: it refuses such a file even if the builder let it through.
+            for file, answer in [("Guide/.codex/config.toml", "no hidden files beyond"), (".codex/config.toml", "content scan skipped")]:
+                stray = out / "Marked" / file
+                stray.parent.mkdir(parents=True)
+                stray.write_text(marker)
+                result = subprocess.run([sys.executable, str(HERE / "verify_template.py"), str(out / "Marked")], text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(answer, result.stdout)
+                shutil.rmtree(stray.parent)
+    @unittest.skipUnless((HERE.parent / ".git").exists(), "needs a git checkout")
+    def test_every_top_level_name_is_shipped_or_held_back_on_purpose(self):
+        tracked = {name.split("/")[0] for name in self.git("-c", "core.quotepath=off", "ls-files").stdout.splitlines()}
+        # .claude and .claude-obsidian.json ship from the reviewed defaults.
+        self.assertEqual(tracked - {".github", ".claude", ".claude-obsidian.json"}, set(builder.TOP_LEVEL))
     def test_ci_is_pinned_supported_and_complete(self):
         workflow = (self.root / ".github/workflows/verify.yml").read_text()
         for action in re.findall(r"uses: (\S+)", workflow):

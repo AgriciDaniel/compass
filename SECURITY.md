@@ -19,7 +19,7 @@ Read `Guide/17 Search Providers.md` and `Guide/19 Obsidian MCP Bridge.md` for th
 ## What never ships
 
 - API keys, bearer tokens, certificates, or private keys of any kind.
-- A real `.mcp.json` (only `.mcp.example.json` with a placeholder) or `.claude/settings.local.json`, and nothing from `.agents/`, where Antigravity CLI can keep an MCP key.
+- A real `.mcp.json` (only `.mcp.example.json` with a placeholder) or `.claude/settings.local.json`, and nothing from other hidden folders such as `.agents/`, `.codex/`, `.gemini/` or `.cursor/`, where agent tools keep settings and keys.
 - Agent Client sessions, exported chats, or `Meta/Agent Chats/`.
 - Journal, retreat, planning, or other personal notes. User folders contain only notes tagged `example`.
 - `.vault-meta/` (claude-obsidian journal), `wiki/` content folders, `inbox/` contents, workspace files.

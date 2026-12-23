@@ -23,6 +23,9 @@ def main():
         results.append((name, bool(ok), detail))
     # Reject machine-local input before loading document contents or diagnostics.
     local_markers = sum(os.path.exists(os.path.join(root, p)) for p in (".vault-meta", ".mcp.json", ".agents", ".claude/settings.local.json"))
+    # Agent tools keep settings and keys in hidden folders. Only the template's own hidden names are expected here.
+    known = {".obsidian", ".claude", ".claude-obsidian.json", ".gitignore", ".mcp.example.json", ".git", ".github", ".raw"}
+    local_markers += sum(name.startswith(".") and name not in known for name in os.listdir(root))
     settings_risk = False
     for plugin in ("obsidian-local-rest-api", "agent-client"):
         p = os.path.join(root, ".obsidian/plugins", plugin, "data.json")
@@ -47,6 +50,9 @@ def main():
             sys.exit(1)
         for f in fs: files.append(os.path.relpath(os.path.join(r, f), root))
     files.sort()
+    shipped_hidden = re.compile(r"\.obsidian/|(\.claude/settings\.json|\.claude-obsidian\.json|\.gitignore|\.mcp\.example\.json|(.*/)?\.gitkeep)$")
+    strays = [f for f in files if (f.startswith(".") and not shipped_hidden.match(f)) or any(p.startswith(".") and p != ".gitkeep" for p in f.split("/")[1:])]
+    check("no hidden files beyond the template's own", not strays, ", ".join(strays[:5]))
     check("no case-insensitive path collisions", len({p.casefold() for p in files}) == len(files))
     manifest_path = os.path.join(root, "MANIFEST.sha256")
     manifest_ok = os.path.isfile(manifest_path)

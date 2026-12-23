@@ -4,8 +4,29 @@
 # Local MCP launch configuration may contain commands or credentials. Share a
 # reviewed `.mcp.example.json` instead of committing the live file.
 .mcp.json
-# Antigravity CLI reads MCP servers, with their key, from .agents/mcp_config.json.
-.agents/
+# Agent tools (Codex, Gemini, Cursor, Antigravity and others) keep settings, sessions and
+# keys in hidden folders. Ignore every hidden name, then allow the template's own.
+.*
+!.gitkeep
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/.obsidian/
+!/.mcp.example.json
+!/.claude-obsidian.json
+!/.claude/
+/.claude/*
+!/.claude/settings.json
+!/scripts/template/defaults/.obsidian/
+!/scripts/template/defaults/.claude-obsidian.json
+!/scripts/template/defaults/.claude/
+/scripts/template/defaults/.claude/*
+!/scripts/template/defaults/.claude/settings.json
+# Agent configuration without a dot in front.
+/mcp.json
+/mcp_config.json
+/opencode.json
+/opencode.jsonc
 
 # Obsidian and operating-system session state.
 .obsidian/workspace*.json
