@@ -77,7 +77,11 @@ def has_example_tag(path):
     m = re.match(r"^---\n(.*?)\n---", head, re.S)
     return bool(m) and re.search(r"^\s*-\s*example\s*$", m.group(1), re.M) is not None
 
-def copy_tree(live, out):
+def template_files():
+    """Every file of the template. A live vault has more; whatever is not listed is somebody's own and stays there."""
+    return set(Path(HERE, "template", "files.txt").read_text(encoding="utf-8").splitlines())
+
+def copy_tree(live, out, only=None):
     for root, dirs, files in os.walk(live):
         rel_root = os.path.relpath(root, live)
         rel_root = "" if rel_root == "." else rel_root
@@ -93,7 +97,7 @@ def copy_tree(live, out):
             source = os.path.join(root, f)
             if os.path.islink(source) or not stat.S_ISREG(os.stat(source).st_mode):
                 raise ValueError("Package source contains a non-regular file")
-            if not rel_root and f not in TOP_LEVEL:
+            if (not rel_root and f not in TOP_LEVEL) or (only is not None and rel not in only):
                 continue
             default = Path(HERE, "template", "defaults", rel)
             if default.is_file():
@@ -336,7 +340,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix=".life-os-stage-", dir=parent) as staging:
         out = os.path.join(staging, a.name)
         os.mkdir(out, 0o700)
-        copy_tree(str(live), out)
+        copy_tree(str(live), out, template_files())
         reset_defaults(out)
         json_surgery(out)
         text_surgery(out, a.without_reading)

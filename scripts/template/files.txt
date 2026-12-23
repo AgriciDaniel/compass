@@ -1,0 +1,241 @@
+.claude-obsidian.json
+.claude/settings.json
+.github/ISSUE_TEMPLATE/bug_report.md
+.github/ISSUE_TEMPLATE/prompt_proposal.md
+.github/PULL_REQUEST_TEMPLATE.md
+.github/workflows/verify.yml
+.gitignore
+.mcp.example.json
+.obsidian/app.json
+.obsidian/appearance.json
+.obsidian/community-plugins.json
+.obsidian/core-plugins.json
+.obsidian/hotkeys.json
+.obsidian/plugins/agent-client/LICENSE
+.obsidian/plugins/agent-client/data.json
+.obsidian/plugins/agent-client/main.js
+.obsidian/plugins/agent-client/manifest.json
+.obsidian/plugins/agent-client/styles.css
+.obsidian/plugins/dataview/LICENSE
+.obsidian/plugins/dataview/data.json
+.obsidian/plugins/dataview/main.js
+.obsidian/plugins/dataview/manifest.json
+.obsidian/plugins/dataview/styles.css
+.obsidian/plugins/life-os-app/LICENSE
+.obsidian/plugins/life-os-app/main.js
+.obsidian/plugins/life-os-app/manifest.json
+.obsidian/plugins/life-os-app/styles.css
+.obsidian/plugins/obsidian-kanban/LICENSE
+.obsidian/plugins/obsidian-kanban/data.json
+.obsidian/plugins/obsidian-kanban/main.js
+.obsidian/plugins/obsidian-kanban/manifest.json
+.obsidian/plugins/obsidian-kanban/styles.css
+.obsidian/plugins/obsidian-local-rest-api/LICENSE
+.obsidian/plugins/obsidian-local-rest-api/data.json
+.obsidian/plugins/obsidian-local-rest-api/main.js
+.obsidian/plugins/obsidian-local-rest-api/manifest.json
+.obsidian/plugins/obsidian-local-rest-api/styles.css
+.obsidian/plugins/obsidian-tasks-plugin/LICENSE
+.obsidian/plugins/obsidian-tasks-plugin/data.json
+.obsidian/plugins/obsidian-tasks-plugin/main.js
+.obsidian/plugins/obsidian-tasks-plugin/manifest.json
+.obsidian/plugins/obsidian-tasks-plugin/styles.css
+.obsidian/plugins/omnisearch/LICENSE
+.obsidian/plugins/omnisearch/data.json
+.obsidian/plugins/omnisearch/main.js
+.obsidian/plugins/omnisearch/manifest.json
+.obsidian/plugins/omnisearch/styles.css
+.obsidian/plugins/periodic-notes/LICENSE
+.obsidian/plugins/periodic-notes/data.json
+.obsidian/plugins/periodic-notes/main.js
+.obsidian/plugins/periodic-notes/manifest.json
+.obsidian/plugins/periodic-notes/styles.css
+.obsidian/plugins/quickadd/LICENSE
+.obsidian/plugins/quickadd/data.json
+.obsidian/plugins/quickadd/main.js
+.obsidian/plugins/quickadd/manifest.json
+.obsidian/plugins/quickadd/styles.css
+.obsidian/plugins/seo/LICENSE
+.obsidian/plugins/seo/data.json
+.obsidian/plugins/seo/main.js
+.obsidian/plugins/seo/manifest.json
+.obsidian/plugins/seo/styles.css
+.obsidian/plugins/templater-obsidian/LICENSE
+.obsidian/plugins/templater-obsidian/data.json
+.obsidian/plugins/templater-obsidian/main.js
+.obsidian/plugins/templater-obsidian/manifest.json
+.obsidian/plugins/templater-obsidian/styles.css
+.obsidian/snippets/lifeos.css
+.obsidian/snippets/vault-colors.css
+.obsidian/types.json
+.obsidian/webviewer.json
+00 Dashboards/Assistant.md
+00 Dashboards/Boards.md
+00 Dashboards/Compass Dashboard.md
+00 Dashboards/Daily Questions.md
+00 Dashboards/Habit Canvas.md
+00 Dashboards/Projects Dashboard.md
+00 Dashboards/Setup.md
+00 Dashboards/Task Dashboard.md
+01 Journal/Daily/2025-08-26.md
+01 Journal/Daily/2026-08-13.md
+01 Journal/Daily/2026-08-14.md
+01 Journal/Daily/2026-08-15.md
+01 Journal/Daily/2026-08-16.md
+01 Journal/Daily/2026-08-17.md
+01 Journal/Daily/2026-08-18.md
+01 Journal/Daily/2026-08-19.md
+01 Journal/Daily/2026-08-20.md
+01 Journal/Daily/2026-08-21.md
+01 Journal/Daily/2026-08-22.md
+01 Journal/Daily/2026-08-23.md
+01 Journal/Daily/2026-08-24.md
+01 Journal/Daily/2026-08-25.md
+01 Journal/Quarterly/2026-Q3.md
+01 Journal/Weekly/2026-W33.md
+01 Journal/Weekly/2026-W34.md
+01 Journal/Weekly/2026-W35.md
+02 Retreats/2026-Q3 Personal Retreat.md
+03 Planning/Core Values.md
+03 Planning/Ideal Week.md
+03 Planning/Life Theme.md
+04 Projects/Example Project - Compass Vault.md
+04 Projects/Projects Board.md
+05 People/Example Person - Alex Rivera.md
+06 Writing/Articles/Article Board.md
+06 Writing/Course Content/Course Board.md
+06 Writing/Newsletters/Example Newsletter - Effort not results.md
+06 Writing/Newsletters/Newsletter Board.md
+06 Writing/YouTube Scripts/YouTube Board.md
+07 Library/Book Notes/Triggers (Marshall Goldsmith).md
+08 Tasks/Tasks.md
+09 Reading/Chapters/Genesis 1.md
+09 Reading/Reading Plan.md
+09 Reading/Study Notes/Example Study Note - In the Beginning.md
+09 Reading/Topics/Creation.md
+09 Reading/Verses/Genesis 1.1.md
+09 Reading/Verses/Genesis 1.2.md
+09 Reading/Verses/Genesis 1.3.md
+AGENTS.md
+CHANGELOG.md
+CLAUDE.md
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+CREDITS.md
+GEMINI.md
+Guide/00 Start Here.md
+Guide/01 Principles.md
+Guide/02 Plugins.md
+Guide/03 Workflow - Journaling and Daily Questions.md
+Guide/04 Workflow - Personal Retreat.md
+Guide/05 Workflow - Multi-Scale Planning.md
+Guide/06 Workflow - Habit Tracking.md
+Guide/07 Workflow - Daily Reading.md
+Guide/08 Workflow - Task Management.md
+Guide/09 Workflow - Writing.md
+Guide/10 Compass Dashboard.md
+Guide/11 Build Order.md
+Guide/12 Resources and Links.md
+Guide/13 Kanban Boards.md
+Guide/14 Agent Client and Claude Code.md
+Guide/15 claude-obsidian.md
+Guide/16 SEO, Web Viewer, and Vault Lens.md
+Guide/17 Search Providers.md
+Guide/19 Obsidian MCP Bridge.md
+Guide/20 Prompt Library.md
+Guide/21 Life OS Application.md
+Guide/22 Data Definitions.md
+Guide/23 Native Acceptance.md
+Guide/Source - Video Analysis.md
+LICENSE
+LICENSE-GUIDE.md
+Meta/Compass Config.md
+Meta/attachments/.gitkeep
+Meta/attachments/cover.png
+Meta/attachments/cover.svg
+Meta/version.md
+Meta/views/boards.js
+Meta/views/dailyquestions.js
+Meta/views/habits.js
+Meta/views/lib.js
+Meta/views/memento.js
+Meta/views/quicklinks.js
+Meta/views/setup.js
+Meta/views/week.js
+Meta/views/wheel.js
+Prompts/01 Morning Start.md
+Prompts/02 End of Day Coaching.md
+Prompts/03 Weekly Review.md
+Prompts/04 Retreat Prep.md
+Prompts/05 Retreat Facilitation.md
+Prompts/06 Task Triage.md
+Prompts/07 Meeting Prep.md
+Prompts/08 Project Kickoff.md
+Prompts/09 Board Grooming.md
+Prompts/10 Writing Pipeline.md
+Prompts/11 SEO Pre-publish Audit.md
+Prompts/12 Research Capture.md
+Prompts/13 Trend Analysis.md
+Prompts/14 What Matters Today.md
+Prompts/15 Vault Health Check.md
+Prompts/16 Onboarding Assistant.md
+README.md
+SECURITY.md
+THIRD_PARTY_NOTICES.md
+Templates/Article.md
+Templates/Book Note.md
+Templates/Course Lesson.md
+Templates/Daily Note.md
+Templates/Daily Questions Prompt.md
+Templates/Newsletter.md
+Templates/Person.md
+Templates/Personal Retreat.md
+Templates/Project.md
+Templates/Quarterly Note.md
+Templates/Study Note.md
+Templates/Weekly Note.md
+Templates/YouTube Script.md
+inbox/.gitkeep
+scripts/FACTS.md
+scripts/RELEASE.md
+scripts/build_template.py
+scripts/generate_reading_plan.py
+scripts/split_bible.py
+scripts/template/defaults/.claude-obsidian.json
+scripts/template/defaults/.claude/settings.json
+scripts/template/defaults/.obsidian/app.json
+scripts/template/defaults/.obsidian/appearance.json
+scripts/template/defaults/.obsidian/hotkeys.json
+scripts/template/defaults/.obsidian/types.json
+scripts/template/defaults/.obsidian/webviewer.json
+scripts/template/defaults/03 Planning/Core Values.md
+scripts/template/defaults/03 Planning/Ideal Week.md
+scripts/template/defaults/03 Planning/Life Theme.md
+scripts/template/defaults/08 Tasks/Tasks.md
+scripts/template/defaults/09 Reading/Reading Plan.md
+scripts/template/defaults/Meta/Compass Config.md
+scripts/template/defaults/wiki/hot.md
+scripts/template/defaults/wiki/index.md
+scripts/template/defaults/wiki/log.md
+scripts/template/defaults/wiki/meta/ledgers/claim-ledger.json
+scripts/template/defaults/wiki/meta/ledgers/source-ledger.json
+scripts/template/defaults/wiki/overview.md
+scripts/template/defaults/wiki/routing-map.md
+scripts/template/files.txt
+scripts/verify_archive_restore.py
+scripts/verify_assistant_contracts.mjs
+scripts/verify_brain_view.mjs
+scripts/verify_dashboard_view.mjs
+scripts/verify_life_os_app.mjs
+scripts/verify_note_templates.mjs
+scripts/verify_quickadd_existing_notes.mjs
+scripts/verify_release_safety.py
+scripts/verify_shipped_settings.py
+scripts/verify_template.py
+wiki/hot.md
+wiki/index.md
+wiki/log.md
+wiki/meta/ledgers/claim-ledger.json
+wiki/meta/ledgers/source-ledger.json
+wiki/overview.md
+wiki/routing-map.md

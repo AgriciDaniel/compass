@@ -185,6 +185,9 @@ class MaintainerDocs(unittest.TestCase):
             "Finances/accounts.md", "private note.md", ".obsidian/.hidden/state.json", ".obsidian/private.json", ".obsidian/workspace.json",
             ".obsidian/plugins/quickadd/.env", ".obsidian/plugins/unknown-plugin/data.json", ".obsidian/plugins/agent-client/sessions/one.json",
             "Meta/Agent Chats/chat.md", "Meta/attachments/photo.txt", "01 Journal/Daily/2020-01-01.md", "05 People/Private.md", "inbox/clip.md", "wiki/sources/private.md",
+            # Visible files inside folders that do ship.
+            "Guide/mine.md", "Guide/mcp.json", "Meta/mine.md", "Templates/mine.md", "scripts/mine.txt", "00 Dashboards/mine.md", "09 Reading/mine.md",
+            ".obsidian/plugins/unknown-plugin/main.js", ".obsidian/snippets/mine/lifeos.css", "04 Projects/My example.md",
         ]
         with tempfile.TemporaryDirectory(prefix="life-os-marker-") as temp:
             live, out = pathlib.Path(temp, "live"), pathlib.Path(temp, "out")
@@ -192,7 +195,8 @@ class MaintainerDocs(unittest.TestCase):
             for file in private:
                 target = live / file
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(json.dumps({"note": marker}))
+                # The last one carries the tag of the template's own example notes.
+                target.write_text(f"---\ntags:\n  - example\n---\n{marker}\n" if file.endswith("My example.md") else json.dumps({"note": marker}))
             built = subprocess.run([sys.executable, str(HERE / "build_template.py"), "--live", str(live), "--out", str(out), "--name", "Marked", "--version", "1.1.0", "--zip"],
                                    text=True, capture_output=True)
             self.assertEqual(built.returncode, 0, built.stdout[-600:] + built.stderr[-600:])
@@ -215,6 +219,10 @@ class MaintainerDocs(unittest.TestCase):
         tracked = {name.split("/")[0] for name in self.git("-c", "core.quotepath=off", "ls-files").stdout.splitlines()}
         # .claude and .claude-obsidian.json ship from the reviewed defaults.
         self.assertEqual(tracked - {".github", ".claude", ".claude-obsidian.json"}, set(builder.TOP_LEVEL))
+    @unittest.skipUnless((HERE.parent / ".git").exists(), "needs a git checkout")
+    def test_the_list_of_template_files_is_complete(self):
+        listed = (HERE / "template/files.txt").read_text(encoding="utf-8")
+        self.assertEqual(listed, self.git("-c", "core.quotepath=off", "ls-files").stdout, "run: git -c core.quotepath=off ls-files > scripts/template/files.txt")
     def test_ci_is_pinned_supported_and_complete(self):
         workflow = (self.root / ".github/workflows/verify.yml").read_text()
         for action in re.findall(r"uses: (\S+)", workflow):
