@@ -9,6 +9,7 @@ Format: Added, Changed, Templates (manual merge notes), Plugins, Breaking. Semve
 - The Capture window draws all 16 buttons and each one works. It stopped at the first button, because it called a function that Obsidian windows do not have (reported in issue #2 and pull request #5).
 - "Daily questions" on the Today screen opens today's note first. Templater refused to run without an open note.
 - Guides, prompts and README name Antigravity CLI instead of Gemini CLI, which stopped serving personal logins in June 2026, and give its MCP settings. The setup guide says that the free Claude plan does not include Claude Code. Flatpak and Vault Lens steps match their makers' pages, and the ten videos in `Guide/12` have their titles. Sources: `scripts/FACTS.md`.
+- **Safety:** Claude Code now always asks before `vault_write`, `vault_move`, `vault_copy`, `vault_delete` and `command_execute`, even if your own settings allow them. Other agents do not read this file.
 - Settings the development build had lost are back: eight hotkeys, the two CSS snippets, Web viewer, attachment folder, link updates, property types, Kanban date defaults, Agent Client default agent and export folder. The build now also ships `.claude/settings.json` and `.claude-obsidian.json`, as the README says.
 - The five boards have their documented lanes and note settings again, so the newsletter, video and article idea captures find `## Backlog` (reported in pull request #6). `scripts/verify_shipped_settings.py` compares the guides with the settings in the repository and in every build.
 

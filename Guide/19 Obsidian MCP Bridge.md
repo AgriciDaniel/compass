@@ -16,7 +16,7 @@ Boards are markdown, so "move this card to Drafting" is a `vault_patch` on the b
 - Codex (`~/.codex/config.toml`): `[mcp_servers.obsidian]` with `url = "http://127.0.0.1:27123/mcp"` and a bearer token from an environment variable. Check the current Codex docs for the exact key names.
 - Antigravity CLI (`~/.gemini/config/mcp_config.json`): `"mcpServers": {"obsidian": {"serverUrl": "http://127.0.0.1:27123/mcp", "headers": {"Authorization": "Bearer <key>"}}}`. It does not accept the `httpUrl` name that Gemini CLI used. It can also read `.agents/mcp_config.json` in the vault, but do not put the key there.
 - Run Codex in its default approval mode and Antigravity CLI without auto-approve inside this vault; `AGENTS.md` rule 2 (ask before edit) is the behaviour floor.
-- `.claude/settings.json` pre-approves the read-only tools for Claude Code (`vault_read`, `vault_list`, `vault_get_document_map`, `search_*`, `tag_list`, `active_file_get_path`, `command_list`, `open_file`); everything that writes or executes still asks.
+- `.claude/settings.json` pre-approves the read-only tools for Claude Code (`vault_read`, `vault_list`, `vault_get_document_map`, `search_*`, `tag_list`, `active_file_get_path`, `command_list`, `open_file`). It also has `ask` rules for `vault_write`, `vault_move`, `vault_copy`, `vault_delete` and `command_execute`: Claude Code stops for your yes on these even if your own settings allow them. `vault_append` and `vault_patch` follow your own settings. Other agents do not read this file.
 
 ## Setup on a machine (once)
 Optional and terminal-based. Skip if you do not use a terminal; the Agent Client chat works without this, it just cannot open notes or run commands on its own.

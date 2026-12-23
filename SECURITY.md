@@ -31,7 +31,7 @@ The builder excludes raw plugin settings from copying and reconstructs allowlist
 
 Assistant workflow buttons explicitly disable automatic sending. Review the prompt and context in the agent composer. The embedded chat uses the hosting Assistant note as context. Agent settings can also include active-note mentions or linked-note expansion; review those settings before sending personal material.
 
-The requirement to approve writes is a policy. Agent Client's automatic-approval setting is observable, but Life OS cannot guarantee how another CLI, MCP client, or agent will act. Configured tooling is not proof of authentication or a tested live connection. No provider test is performed automatically.
+The requirement to approve writes is a policy, with one technical backstop: the shipped `.claude/settings.json` makes Claude Code ask before it overwrites, moves, copies or deletes a note or runs an Obsidian command. That covers Claude Code only, when it is started in this vault. Agent Client's automatic-approval setting is observable, but Life OS cannot guarantee how another CLI, MCP client, or agent will act. Configured tooling is not proof of authentication or a tested live connection. No provider test is performed automatically.
 
 ## Safe release and recovery
 

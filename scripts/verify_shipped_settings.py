@@ -129,6 +129,12 @@ def problems(root):
     expect(export.get("frontmatterTag") == "agent-client", "chat export tag differs from Guide/14")
     expect(export.get("autoExportOnNewChat") is False and export.get("autoExportOnCloseChat") is False, "chat auto-export is not off")
 
+    # "ask" wins over any "allow" a person has elsewhere, so these always stop for a yes in Claude Code.
+    rules = data(".claude/settings.json").get("permissions", {})
+    risky = {"mcp__obsidian__" + tool for tool in ("vault_write", "vault_move", "vault_copy", "vault_delete", "command_execute")}
+    expect(risky <= set(rules.get("ask", [])), "Claude Code does not always ask before: %s" % ", ".join(sorted(risky - set(rules.get("ask", [])))))
+    expect(not risky & set(rules.get("allow", [])), "a risky tool is pre-approved")
+
     for rel in (".claude/settings.json", ".claude-obsidian.json"):
         expect(data(rel), "%s is promised by the README but does not ship" % rel)
     return found

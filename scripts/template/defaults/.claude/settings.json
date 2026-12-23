@@ -11,6 +11,13 @@
       "mcp__obsidian__command_list",
       "mcp__obsidian__open_file"
     ],
+    "ask": [
+      "mcp__obsidian__vault_write",
+      "mcp__obsidian__vault_move",
+      "mcp__obsidian__vault_copy",
+      "mcp__obsidian__vault_delete",
+      "mcp__obsidian__command_execute"
+    ],
     "deny": []
   }
 }

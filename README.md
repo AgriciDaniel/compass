@@ -54,7 +54,7 @@ scripts/         reading plan generator, Bible splitter, template build and veri
 CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, CREDITS.md, LICENSE, LICENSE-GUIDE.md, THIRD_PARTY_NOTICES.md
 .claude-obsidian.json  marker for the claude-obsidian knowledge layer
 AGENTS.md        rules and folder map for any AI agent; CLAUDE.md and GEMINI.md point to it
-.claude/         settings.json: read-only MCP tool allowlist for Claude Code (no secrets)
+.claude/         settings.json for Claude Code: read-only MCP tools allowed, risky ones always ask (no secrets)
 .mcp.example.json  how to point an agent at Obsidian's MCP server (Local REST API)
 ```
 
@@ -102,7 +102,7 @@ Upstream repositories and release tags are in `THIRD_PARTY_NOTICES.md`. Obsidian
 - `AGENTS.md` is the canonical instruction file for any agent: folder map, property conventions, safety rules (read before write, ask before edit, never rewrite journal or planning text). `CLAUDE.md` and `GEMINI.md` point to it.
 - `Prompts/` holds 16 recurring jobs, one note per job (morning start, end of day coaching, weekly review, retreat prep and facilitation, task triage, meeting prep, project kickoff, board grooming, writing pipeline, SEO audit, research capture, trend analysis, what matters today, vault health check, onboarding). Each note carries its own `risk` level and a button; see `Guide/20 Prompt Library.md`.
 - Agent Client (`agent-client`) runs a local agent (Claude Code, Codex, Antigravity CLI, and others) over the Agent Client Protocol and puts the chat in the sidebar or inside a note. Every edit is shown as a diff and needs approval; auto-allow ships off. See `Guide/14 Agent Client and Claude Code.md`.
-- The Obsidian MCP bridge: Local REST API 5.x serves an MCP server at `http://127.0.0.1:27123/mcp` (16 tools: open notes, run commands, search, read, patch). `.mcp.example.json` shows the client config; `.claude/settings.json` pre-approves the read-only tools for Claude Code. See `Guide/19 Obsidian MCP Bridge.md`.
+- The Obsidian MCP bridge: Local REST API 5.x serves an MCP server at `http://127.0.0.1:27123/mcp` (16 tools: open notes, run commands, search, read, patch). `.mcp.example.json` shows the client config; `.claude/settings.json` pre-approves the read-only tools for Claude Code and makes it ask before it overwrites, moves, copies or deletes a note or runs a command. See `Guide/19 Obsidian MCP Bridge.md`.
 - No keys ship. Local REST API generates a per-install key on first load; each member registers the server in their own agent (for Claude Code, `claude mcp add --scope user ...`) with that key kept outside the vault. `.mcp.json`, agent sessions, and exported chats are excluded by `.gitignore` and by the build.
 
 ## Build and release
