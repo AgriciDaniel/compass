@@ -201,6 +201,7 @@ class Component {
   addChild(child) { (this.children ||= new Set()).add(child); }
   removeChild(child) { this.children?.delete(child); }
   registerDomEvent(element, name, handler) {
+    this.registered = (this.registered || 0) + 1;
     element.addEventListener(name, handler);
   }
 
@@ -270,6 +271,7 @@ const clock = {
   today: "2026-09-09",
   arabic: false,
   ticks: [],
+  timers: [],
   show: (text) => clock.arabic ? text.replace(/[0-9]/g, (digit) => String.fromCharCode(0x660 + Number(digit))) : text,
   plain: (text) => text.replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x660)),
 };
@@ -282,6 +284,8 @@ try {
       module: moduleBox,
       exports: moduleBox.exports,
       setInterval: (callback) => clock.ticks.push(callback),
+      setTimeout: (callback) => clock.timers.push(callback),
+      clearTimeout: (id) => { if (id) clock.timers[id - 1] = () => {}; },
       require(id) {
         if (id !== "obsidian") {
           throw new Error(`Unexpected dependency: ${id}`);
@@ -410,7 +414,7 @@ try {
     ["agent-client", { settings: { defaultAgentId: "synthetic-agent", autoAllowPermissions: false } }],
     ["obsidian-local-rest-api", { settings: {} }],
   ]);
-  const requestedPaths = [];
+  const requestedPaths = [], workspaceEvents = {};
   const fakeLeaf = {
     app: null,
     async setViewState(state) {
@@ -446,6 +450,7 @@ try {
       },
     },
     workspace: {
+      on: (name, handler) => { (workspaceEvents[name] ||= []).push(handler); },
       getLeavesOfType: () => [],
       getLeaf: () => fakeLeaf,
       onLayoutReady: (callback) => callback(),
@@ -934,6 +939,32 @@ try {
   Object.assign(view, { queueRefresh });
   metadata.set("Meta/Compass Config.md", savedConfig);
   metadata.set(todayPath, savedNote);
+
+  const drawn = [];
+  const { render: drawScreen } = view;
+  view.render = function (...args) { drawn.push(this.activeScreen); return drawScreen.apply(this, args); };
+  const settle = async () => {
+    for (const timer of clock.timers.splice(0)) timer();
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  view.activeScreen = "review";
+  view.render();
+  const registeredBefore = view.registered || 0;
+  drawn.length = 0;
+  for (let index = 0; index < 5; index += 1) { view.queueRefresh(); await settle(); }
+  check("a vault change redraws the screen once", drawn.length === 5, `${drawn.length} redraws for 5 changes`);
+  check("redrawing does not pile up listeners", (view.registered || 0) === registeredBefore, `${(view.registered || 0) - registeredBefore} more`);
+  drawn.length = 0;
+  view.contentEl.isShown = () => false;
+  view.queueRefresh();
+  await settle();
+  check("a hidden view waits", drawn.length === 0, `${drawn.length} redraws`);
+  view.contentEl.isShown = () => true;
+  (workspaceEvents["active-leaf-change"] || []).forEach((handler) => handler());
+  await settle();
+  check("a hidden view catches up when shown", drawn.length === 1, `${drawn.length} redraws`);
+  delete view.contentEl.isShown;
+  delete view.render;
 
   // One tag rule in five places: both templates, the Projects dashboard, the app and the guide text.
   const tagCases = {

@@ -606,7 +606,15 @@ class LifeOSHomeView extends ItemView {
     this.registerInterval(setInterval(() => {
       if (dateText("YYYY-MM-DD") !== this.renderedDay) this.queueRefresh();
     }, 60000));
+    const catchUp = () => { if (this.stale && this.isOnScreen()) this.queueRefresh(); };
+    this.registerEvent(this.app.workspace.on("active-leaf-change", catchUp));
+    this.registerEvent(this.app.workspace.on("layout-change", catchUp));
     await this.refreshLiveData();
+  }
+
+  // False while the view sits in a background tab or a closed sidebar.
+  isOnScreen() {
+    return this.contentEl.isShown?.() !== false;
   }
 
   async onClose() {
@@ -624,13 +632,15 @@ class LifeOSHomeView extends ItemView {
     }
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null;
-      void this.refreshLiveData();
+      this.stale = !this.isOnScreen();
+      if (!this.stale) void this.refreshLiveData();
     }, 120);
   }
 
   async refreshLiveData() {
     const sequence = ++this.refreshSequence;
-    this.render();
+    // Only the first load draws before the tasks are known; later ones redraw once, when all is ready.
+    if (!this.taskSnapshot) this.render();
     const taskSnapshot = await this.loadTaskSnapshot();
     if (sequence !== this.refreshSequence) {
       return;
@@ -641,9 +651,11 @@ class LifeOSHomeView extends ItemView {
 
   render(force = false) {
     if (!force && this.activeScreen === "brain" && this.embeddedBrain) return;
+    const restorePlace = this.rememberPlace(force);
     this.closeBrain();
     this.renderedDay = dateText("YYYY-MM-DD");
     const root = this.contentEl;
+    // Listeners below sit on elements that are thrown away here, so they go with them.
     root.empty();
     root.addClass("life-os-home");
 
@@ -657,6 +669,7 @@ class LifeOSHomeView extends ItemView {
       const host = main.createDiv({ cls: "life-os-brain-embedded" });
       this.embeddedBrain = new LifeOSBrainRenderer(this.app, host);
       this.addChild(this.embeddedBrain);
+      restorePlace();
       return;
     }
     const shell = main.createDiv({ cls: "life-os-shell" });
@@ -665,6 +678,39 @@ class LifeOSHomeView extends ItemView {
     } else {
       this.renderModule(shell);
     }
+    restorePlace();
+  }
+
+  // Scroll position, keyboard focus and open details survive a redraw of the same screen.
+  rememberPlace(force) {
+    const root = this.contentEl;
+    const sameScreen = this.renderedScreen === this.activeScreen;
+    this.renderedScreen = this.activeScreen;
+    const active = root.ownerDocument?.activeElement;
+    if (!root.querySelectorAll) return () => {};
+    const nameOf = (element) => element.getAttribute("aria-label") || element.textContent;
+    const like = (element) => [...root.querySelectorAll(element.tagName)].filter((other) => other.className === element.className);
+    let position = null;
+    if (active && active !== root && root.contains(active)) {
+      const siblings = like(active), name = nameOf(active);
+      position = {
+        tag: { tagName: active.tagName, className: active.className }, name, count: siblings.length, index: siblings.indexOf(active),
+        nth: siblings.filter((other) => nameOf(other) === name).indexOf(active),
+      };
+    }
+    const top = root.scrollTop;
+    const open = sameScreen && !force ? [...root.querySelectorAll("details[open]")].map((details) => details.className) : [];
+    return () => {
+      for (const details of root.querySelectorAll("details")) if (open.includes(details.className)) details.open = true;
+      if (position) {
+        const candidates = like(position.tag);
+        const sameName = candidates.filter((other) => nameOf(other) === position.name)[position.nth];
+        // A label can change with its count or state; then the same place in an unchanged list is the same control.
+        const samePlace = sameScreen && candidates.length === position.count ? candidates[position.index] : null;
+        (sameName || samePlace)?.focus({ preventScroll: true });
+      }
+      if (sameScreen) root.scrollTop = top;
+    };
   }
 
   closeBrain() {
@@ -847,8 +893,8 @@ class LifeOSHomeView extends ItemView {
         column.setAttribute("role", "button");
         column.setAttribute("tabindex", "0");
         const open = () => void this.openPath(`${this.getConfiguredFolders().daily}/${day.date}.md`);
-        this.registerDomEvent(column, "click", open);
-        this.registerDomEvent(column, "keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
+        column.addEventListener("click", open);
+        column.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
       }
     }
     const axis = effort.createDiv({ cls: "life-os-chart-axis" });
@@ -969,23 +1015,23 @@ class LifeOSHomeView extends ItemView {
     options.createEl("p", { text: "This view only. No vault settings changed." });
     const density = options.createEl("button", { text: this.compactLayout ? "Use comfortable spacing" : "Use compact spacing" });
     density.type = "button";
-    this.registerDomEvent(density, "click", () => { this.compactLayout = !this.compactLayout; this.render(true); });
+    density.addEventListener("click", () => { this.compactLayout = !this.compactLayout; this.render(true); });
     const visuals = options.createEl("button", { text: this.showVisuals ? "Hide optional visuals" : "Show optional visuals" });
     visuals.type = "button";
-    this.registerDomEvent(visuals, "click", () => { this.showVisuals = !this.showVisuals; this.render(true); });
+    visuals.addEventListener("click", () => { this.showVisuals = !this.showVisuals; this.render(true); });
     if (["home", "today", "focus", "projects", "people", "create", "library", "ai"].includes(this.activeScreen)) {
       const local = options.createEl("button", { text: this.visualOptions[this.activeScreen] === false ? "Show this module's visual" : "Hide this module's visual" });
       local.type = "button";
-      this.registerDomEvent(local, "click", () => { this.visualOptions[this.activeScreen] = this.visualOptions[this.activeScreen] === false; this.render(true); });
+      local.addEventListener("click", () => { this.visualOptions[this.activeScreen] = this.visualOptions[this.activeScreen] === false; this.render(true); });
     }
     const label = options.createEl("label", { text: "Items per list " });
     const limit = label.createEl("select", { attr: { "aria-label": "Items per list" } });
     for (const count of [3, 6, 12]) limit.createEl("option", { text: String(count), attr: { value: String(count) } });
     limit.value = String(this.itemLimit);
-    this.registerDomEvent(limit, "change", () => { this.itemLimit = Number(limit.value); this.render(true); });
+    limit.addEventListener("change", () => { this.itemLimit = Number(limit.value); this.render(true); });
     const reset = options.createEl("button", { text: "Restore view defaults" });
     reset.type = "button";
-    this.registerDomEvent(reset, "click", () => { this.showVisuals = true; this.visualOptions = {}; this.itemLimit = 6; this.compactLayout = false; this.focusGroup = "all"; this.libraryStatus = "all"; this.libraryType = "all"; this.pipelinePath = null; this.render(true); });
+    reset.addEventListener("click", () => { this.showVisuals = true; this.visualOptions = {}; this.itemLimit = 6; this.compactLayout = false; this.focusGroup = "all"; this.libraryStatus = "all"; this.libraryType = "all"; this.pipelinePath = null; this.render(true); });
     this.addTopbarButton(actions, "plus", "Capture", () => {
       this.plugin.openCapture();
     }, true);
@@ -1353,7 +1399,7 @@ class LifeOSHomeView extends ItemView {
         cls: ready ? "life-os-record-status is-ready" : "life-os-record-status",
         text: ready ? "Open note" : "Create note",
       });
-      this.registerDomEvent(button, "click", () => {
+      button.addEventListener("click", () => {
         if (ready) {
           void this.openPath(horizon.path);
         } else {
@@ -1373,7 +1419,7 @@ class LifeOSHomeView extends ItemView {
     for (const [label, delta] of [["Previous month", -1], ["This month", 0], ["Next month", 1]]) {
       const button = toolbar.createEl("button", { text: label });
       button.type = "button";
-      this.registerDomEvent(button, "click", () => { this.calendarOffset = delta ? (this.calendarOffset || 0) + delta : 0; this.render(); });
+      button.addEventListener("click", () => { this.calendarOffset = delta ? (this.calendarOffset || 0) + delta : 0; this.render(); });
     }
     const grid = section.createDiv({ cls: "life-os-calendar-grid" });
     const firstDay = moment.localeData?.().firstDayOfWeek?.() ?? 1;
@@ -1388,7 +1434,7 @@ class LifeOSHomeView extends ItemView {
       const button = grid.createEl("button", { cls: `life-os-calendar-day${exists ? " is-present" : ""}${date.getUTCMonth() !== month.getUTCMonth() ? " is-outside" : ""}`, text: String(date.getUTCDate()), attr: { "aria-label": `${iso}: ${exists ? "Open daily note" : iso === today ? "Create today's note" : "No daily note"}`, ...(iso === today ? { "aria-current": "date" } : {}) } });
       button.type = "button";
       button.disabled = !exists && iso !== today;
-      this.registerDomEvent(button, "click", () => exists ? void this.openPath(path) : this.runCommand("quickadd:choice:lifeos-daily", "Today’s note"));
+      button.addEventListener("click", () => exists ? void this.openPath(path) : this.runCommand("quickadd:choice:lifeos-daily", "Today’s note"));
     }
     section.createEl("p", { cls: "life-os-calendar-help", text: "Highlighted days have notes. Open an existing day, or create today. Other empty days are disabled. No entries are generated automatically." });
   }
@@ -1467,7 +1513,7 @@ class LifeOSHomeView extends ItemView {
       copy.createSpan({ text: `${this.countType(files, pipeline.type)} notes` });
       const selected = (this.pipelinePath || pipelines[0].path) === pipeline.path;
       if (this.visualEnabled()) button.setAttribute("aria-pressed", String(selected));
-      this.registerDomEvent(button, "click", () => {
+      button.addEventListener("click", () => {
         if (!this.visualEnabled()) { void this.openPath(pipeline.path); return; }
         this.pipelinePath = pipeline.path;
         this.render();
@@ -1494,12 +1540,12 @@ class LifeOSHomeView extends ItemView {
           const laneBox = flow.createDiv({ cls: "life-os-lane-preview" });
           const lane = laneBox.createEl("button", { text: `${lanes[i].heading} · ${cards.length}` });
           lane.type = "button";
-          this.registerDomEvent(lane, "click", () => void this.openPath(pipeline.path, start + 1));
+          lane.addEventListener("click", () => void this.openPath(pipeline.path, start + 1));
           const tasks = this.taskSnapshot?.tasks.filter(task => task.path === pipeline.path && task.line > start + 1 && task.line <= end) || [];
           for (const task of tasks.slice(0, 3)) {
             const item = laneBox.createEl("button", { cls: "life-os-lane-item", text: task.text });
             item.type = "button";
-            this.registerDomEvent(item, "click", () => void this.openPath(task.path, task.line));
+            item.addEventListener("click", () => void this.openPath(task.path, task.line));
           }
           laneBox.createEl("p", { text: !this.taskSnapshot ? "Loading open items" : this.taskSnapshot.error ? "Open-item index unavailable" : `${Math.min(tasks.length, 3)} of ${tasks.length} indexed open items shown${this.taskSnapshot.state === "partial" ? " · partial index" : ""}` });
         }
@@ -1639,14 +1685,14 @@ class LifeOSHomeView extends ItemView {
       if (!types.includes(this.libraryType)) this.libraryType = "all";
       for (const type of ["all", ...types]) typeSelect.createEl("option", { text: type === "all" ? "All types" : type, attr: { value: type } });
       typeSelect.value = this.libraryType;
-      this.registerDomEvent(typeSelect, "change", () => { this.libraryType = typeSelect.value; this.render(); });
+      typeSelect.addEventListener("change", () => { this.libraryType = typeSelect.value; this.render(); });
       const label = section.createEl("label", { text: "Library status " });
       const select = label.createEl("select", { attr: { "aria-label": "Library status" } });
       const statuses = [...new Set(records.map(file => String(this.getFrontmatter(file).status || "Not set")))].sort();
       for (const value of ["all", ...statuses]) select.createEl("option", { text: value === "all" ? "All statuses" : value, attr: { value } });
       if (!statuses.includes(this.libraryStatus)) this.libraryStatus = "all";
       select.value = this.libraryStatus;
-      this.registerDomEvent(select, "change", () => { this.libraryStatus = select.value; this.render(); });
+      select.addEventListener("change", () => { this.libraryStatus = select.value; this.render(); });
       visible = records.filter(file => (this.libraryStatus === "all" || String(this.getFrontmatter(file).status || "Not set") === this.libraryStatus) && (this.libraryType === "all" || String(this.getFrontmatter(file).type) === this.libraryType));
     }
     section.createEl("p", { text: `Showing ${Math.min(visible.length, this.itemLimit)} of ${visible.length} matching notes.` });
@@ -1673,7 +1719,7 @@ class LifeOSHomeView extends ItemView {
       }
       const arrow = button.createSpan({ cls: "life-os-record-arrow" });
       setIcon(arrow, "arrow-up-right");
-      this.registerDomEvent(button, "click", () => void this.openPath(file.path));
+      button.addEventListener("click", () => void this.openPath(file.path));
     }
     if (this.visualEnabled() && this.activeScreen === "people") {
       const discussion = section.createDiv({ cls: "life-os-discussion-queue" });
@@ -1683,7 +1729,7 @@ class LifeOSHomeView extends ItemView {
       for (const {file, task} of entries.slice(0, this.itemLimit)) {
         const button = discussion.createEl("button", { text: `${this.getFileTitle(file)} · ${task.text}` });
         button.type = "button";
-        this.registerDomEvent(button, "click", () => void this.openPath(task.path, task.line));
+        button.addEventListener("click", () => void this.openPath(task.path, task.line));
       }
     }
   }
@@ -1997,7 +2043,7 @@ class LifeOSHomeView extends ItemView {
       const count = this.taskSnapshot?.tasks.filter(task => id === "all" || this.taskGroup(task) === id).length;
       const button = section.createEl("button", { text: `${label} · ${count ?? "Loading"}`, attr: { "aria-pressed": String(this.focusGroup === id) } });
       button.type = "button";
-      this.registerDomEvent(button, "click", () => { this.focusGroup = id; this.render(); });
+      button.addEventListener("click", () => { this.focusGroup = id; this.render(); });
     }
     const total = this.taskSnapshot?.tasks.length || 0;
     if (total) {
@@ -2007,7 +2053,7 @@ class LifeOSHomeView extends ItemView {
         if (!count) continue;
         const segment = bar.createEl("button", { cls: `life-os-workload-segment is-${id}`, attr: { style: `flex:${count}`, "aria-label": `${label}: ${count} of ${total}`, title: `${label}: ${count} of ${total}` } });
         segment.type = "button";
-        this.registerDomEvent(segment, "click", () => { this.focusGroup = id; this.render(); });
+        segment.addEventListener("click", () => { this.focusGroup = id; this.render(); });
       }
     }
   }
@@ -2080,7 +2126,7 @@ class LifeOSHomeView extends ItemView {
       if (task.high) {
         button.createSpan({ cls: "life-os-task-priority", text: "High" });
       }
-      this.registerDomEvent(button, "click", () => void this.openPath(task.path, task.line));
+      button.addEventListener("click", () => void this.openPath(task.path, task.line));
     }
     this.addButton(section, { icon: "list-checks", label: "All tasks", description: !selected.length ? `View all ${snapshot.tasks.length} indexed open tasks.` : `Showing ${Math.min(selected.length, limit)} of ${selected.length} matching tasks.`, onClick: () => this.openPath("00 Dashboards/Task Dashboard.md") });
   }
@@ -2236,7 +2282,7 @@ class LifeOSHomeView extends ItemView {
       text: options.description,
     });
 
-    this.registerDomEvent(button, "click", () => {
+    button.addEventListener("click", () => {
       void options.onClick();
     });
 
