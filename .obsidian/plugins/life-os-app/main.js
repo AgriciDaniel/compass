@@ -27,6 +27,12 @@ const TASK_STATUS_TYPES = Object.freeze({
   "-": "closed",
 });
 
+// The same rule as Templates/Project.md, Templates/Person.md and the Projects dashboard.
+const tagSlug = (title) =>
+  title.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+// Notes made before the letters of every script were kept have a tag with only a-z and 0-9.
+const asciiTagSlug = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 function normalizeFolder(value, fallback) {
   const normalized = String(value || fallback)
     .trim()
@@ -1662,9 +1668,23 @@ class LifeOSHomeView extends ItemView {
   }
 
   tasksForRecord(file, prefix) {
-    const slug = this.getFileTitle(file).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const tag = `#${prefix}/${slug}`;
-    return (this.taskSnapshot?.tasks || []).filter(task => task.text.split(/\s+/).includes(tag));
+    const title = this.getFileTitle(file);
+    const slug = tagSlug(title), old = asciiTagSlug(title);
+    const accepted = [slug];
+    if (old !== slug && !this.slugsBeside(file).has(old)) accepted.push(old);
+    const tags = accepted.filter(Boolean).map(value => `#${prefix}/${value}`);
+    return (this.taskSnapshot?.tasks || []).filter(task => task.text.normalize("NFC").split(/\s+/).some(word => tags.includes(word)));
+  }
+
+  // Current tags of the notes in the same folder, so an old tag never takes another note's tasks.
+  slugsBeside(file) {
+    const folder = file.path.slice(0, file.path.lastIndexOf("/") + 1);
+    if (this.slugCache?.snapshot !== this.taskSnapshot) this.slugCache = { snapshot: this.taskSnapshot, folders: new Map() };
+    if (!this.slugCache.folders.has(folder)) {
+      this.slugCache.folders.set(folder, new Set(this.app.vault.getMarkdownFiles()
+        .filter(other => other.path.startsWith(folder)).map(other => tagSlug(this.getFileTitle(other)))));
+    }
+    return this.slugCache.folders.get(folder);
   }
 
   renderLiveHeading(parent, title, description, status) {

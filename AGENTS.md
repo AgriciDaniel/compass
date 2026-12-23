@@ -27,7 +27,7 @@ You have judgment, not authority. Analyse, summarise, draft, and recommend freel
 
 ## Conventions
 - Daily questions are `dq_*` number properties (1 to 10, effort not results). Habits are `habit_*` checkbox properties. Wheel of life is `wheel_*` in retreat notes. The lists live in `Meta/Compass Config.md` (`questions`, `habits`, `wheel_areas`); dashboards discover them by prefix. Never rename or remove keys in existing notes.
-- Tasks use the Obsidian Tasks emoji format: `- [ ] text 📅 YYYY-MM-DD` due, `⏳` scheduled, `🔁` recurring, `⏫` high priority, `➕` created. Routing tags: `#project/<slug>`, `#p/<slug>`, `#discuss`. Slug = note title lowercased, non-alphanumerics to `-`; Project and Person notes print their tag at the top.
+- Tasks use the Obsidian Tasks emoji format: `- [ ] text 📅 YYYY-MM-DD` due, `⏳` scheduled, `🔁` recurring, `⏫` high priority, `➕` created. Routing tags: `#project/<slug>`, `#p/<slug>`, `#discuss`. Slug = note title lowercased, every run of characters that are not letters or digits becomes `-`. Letters of every script stay: `雨瑶` gives `#p/雨瑶`; Project and Person notes print their tag at the top.
 - Links are `[[wikilinks]]`. Dates are ISO in file names and properties. No em dashes anywhere.
 - Notes tagged `example` are seed data. Do not treat them as the person's real life; offer to delete them once real entries exist.
 - Prefer appending under an existing heading to creating notes. Create new notes with the QuickAdd commands below: they ask the person for the name, fill the template, and open an existing note unchanged. Then read the note and patch it.

@@ -36,7 +36,7 @@ Ground rules: (1) Read before you write; never edit a note you have not read in 
 
 Job: triage the task inbox.
 1. vault_read 08 Tasks/Tasks.md. Collect every open task line under "## Inbox" that has no #project/ tag, no #p/ tag, and no 📅 date.
-2. vault_list 04 Projects and 05 People. For each note, compute its slug (title lowercased, non-alphanumerics to -, trimmed); confirm by reading the "Tag:" line at the top of the note when unsure. Ignore notes tagged example.
+2. vault_list 04 Projects and 05 People. For each note, compute its slug (title lowercased, every run of characters that are not letters or digits to -, trimmed; letters of every script stay). The tag printed at the top of the note wins if it differs; read it when the title has letters outside a to z. Ignore notes tagged example.
 3. For each inbox task, propose exactly one of: add #project/<slug>; add #p/<slug> (plus #discuss if it is something to talk about with them); add 📅 YYYY-MM-DD (only if the text names a real deadline); move the line to "## Someday"; leave as is. Give a five-word reason. Never invent a project or person; if none fits, propose Someday or leave.
 4. Show the proposals as a table: current line, proposed line, reason. Ask me to confirm all, or list the numbers to change. Wait.
 5. Apply approved changes with vault_patch on 08 Tasks/Tasks.md, editing only the lines shown; keep the ➕ date and every emoji already on the line; moves to Someday are a patch under "## Someday" plus removal of the original line, in that order.

@@ -853,6 +853,54 @@ try {
   check("record counters exclude templates and build copies",
     !view.isDomainRecord(new TFile("Templates/Project.md")) &&
     !view.isDomainRecord(new TFile("build/04 Projects/Project.md")));
+  // One tag rule in five places: both templates, the Projects dashboard, the app and the guide text.
+  const tagCases = {
+    "Compass 2.0: Launch!": "compass-2-0-launch", "Café Müller": "café-müller", "雨瑶": "雨瑶", "Иван Петров": "иван-петров",
+    "مشروع جديد": "مشروع-جديد", "हिन्दी नोट": "हिन्दी-नोट", "Cafe\u0301": "café", "A计划": "a计划",
+  };
+  const templateTags = (name, title) => [...read(path.join(root, name)).matchAll(/<% (tp\.file\.title\S.*?) %>/g)]
+    .map((match) => vm.runInNewContext(match[1], { tp: { file: { title } } }));
+  const wrongTags = [];
+  for (const [title, slug] of Object.entries(tagCases)) {
+    for (const [name, count] of [["Templates/Project.md", 4], ["Templates/Person.md", 4]]) {
+      const made = templateTags(name, title);
+      if (made.length !== count || made.some((tag) => tag !== slug)) wrongTags.push(`${name} ${title}: ${made[0]}`);
+    }
+  }
+  check("templates keep letters of every script in tags", !wrongTags.length, wrongTags.join(", "));
+
+  const list = (items) => Object.assign([...items], { where: (test) => list(items.filter(test)), sort: () => list(items), map: (change) => items.map(change) });
+  const dashboardRows = (titles, tasks) => {
+    const rows = [];
+    const code = read(path.join(root, "00 Dashboards/Projects Dashboard.md")).match(/```dataviewjs\n([\s\S]*?)```/)[1];
+    const projects = titles.map((name) => ({ type: "project", status: "active", file: { name, path: `04 Projects/${name}.md`, link: name } }));
+    vm.runInNewContext(code, { dv: {
+      page: () => ({}),
+      pages: (source) => source ? list(projects) : { where: () => ({ file: { tasks: list(tasks) } }) },
+      table: (_, made) => rows.push(...made),
+    } });
+    return Object.fromEntries(rows.map((row) => [row[0], row[5]]));
+  };
+  const appRows = (titles, tasks) => {
+    const before = view.taskSnapshot, files = titles.map((name) => new TFile(`04 Projects/${name}.md`));
+    fakeFiles.push(...files);
+    view.taskSnapshot = { tasks: tasks.map((task) => ({ text: `Task ${task.tags.join(" ")}` })), state: "ready", error: "" };
+    const counts = Object.fromEntries(titles.map((name, index) => [name, view.tasksForRecord(files[index], "project").length]));
+    view.taskSnapshot = before;
+    fakeFiles.splice(-files.length);
+    return counts;
+  };
+  const tagged = (...tags) => tags.map((tag) => ({ completed: false, tags: [`#project/${tag}`] }));
+  for (const [place, count] of [["dashboard", dashboardRows], ["app", appRows]]) {
+    const titles = Object.keys(tagCases);
+    const counts = count(titles, tagged(...Object.values(tagCases)));
+    check(`${place} finds tasks tagged in every script`, titles.every((title) => counts[title] === 1), JSON.stringify(counts));
+    check(`${place} still finds tags made before this change`, count(["Café Müller"], tagged("caf-m-ller"))["Café Müller"] === 1);
+    const shared = count(["A计划", "A"], tagged("a", "a计划"));
+    check(`${place} does not give one project's tasks to another`, shared["A计划"] === 1 && shared.A === 1, JSON.stringify(shared));
+    check(`${place} gives no tasks to a title without letters`, count(["!!!"], [{ completed: false, tags: ["#project/"] }])["!!!"] === 0);
+  }
+
   view.activeScreen = "home";
   view.render();
   const findText = (element, text) => element.options?.text === text ? element :
