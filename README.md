@@ -24,8 +24,9 @@ Video by Mike Schmitz, Practical PKM (published 2026-06-26). Compass is an indep
 ## Quick start
 
 1. Download the zip from Releases, or clone this repository. The repository root is the vault. The 1.0.2 zip does not have the Life OS application shown in the demo; the clone does, as a development candidate.
+   **If you use the 1.0.2 zip:** when you open a daily, weekly, quarterly or retreat note that already exists, QuickAdd asks what to do, and one choice, "Overwrite file", replaces what you wrote with a blank note. Choose **Do nothing**: it opens your note unchanged. The clone never asks.
 2. Open the folder in Obsidian (Open folder as vault).
-3. When Obsidian asks about Restricted mode, click **Turn off**. Then run the command **Reload app without saving** so the ten community plugins and Life OS light up. Life OS opens automatically after reload.
+3. When Obsidian asks about Restricted mode, click **Turn off**. Then run the command **Reload app without saving** so the plugins light up. In the clone, Life OS then opens by itself.
 4. Open `00 Dashboards/Setup.md`. It checks itself and tells you what is left.
 5. Tonight: Ctrl/Cmd+Shift+D opens today's note, Ctrl/Cmd+Shift+Q asks the questions. Answer 1 to 10, write one line under `## Journal`. Stop there. Everything else waits 30 days.
 

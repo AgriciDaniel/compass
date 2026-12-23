@@ -70,6 +70,8 @@ def problems(root):
     expect("Download the zip from Releases, or clone this repository." in start, "README quick start does not offer both the release zip and a clone")
     expect("1.0.2 zip does not have the Life OS application" in start, "README quick start does not say what the release zip lacks")
 
+    expect("Overwrite file" in start and "**Do nothing**" in start, "README step 1 offers the 1.0.2 zip without its overwrite fault and the way around it")
+
     # Hotkeys: the table in Guide/02 and hotkeys.json say the same, both ways.
     promised = {}
     for keys, action in re.findall(r"^\| Ctrl/Cmd\+(\S+) \| (.+?) \|$", text("Guide/02 Plugins.md"), re.M):
