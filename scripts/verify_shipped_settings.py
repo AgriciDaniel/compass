@@ -37,6 +37,7 @@ RETIRED = {
     "and a Claude account or API key": "the free Claude plan does not include Claude Code",
     "maintainer-documented alternative": "the plugin documents AppImage or .deb instead of Flatpak",
     "51736": "the Vault Lens quickstart now says 51361",
+    "Download the zip from Releases, or clone this repository.": "the 1.0.2 zip does not have the Life OS application",
     "titles not verified": "the video titles are known",
 }
 
