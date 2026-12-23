@@ -84,6 +84,31 @@ class ReleaseSafety(unittest.TestCase):
         builder.copy_tree(str(self.live), str(self.output))
         self.assertFalse((self.output / "04 Projects/Private Board.md").exists())
         self.assertNotIn("SYNTHETIC_PRIVATE_SENTINEL", (self.output / "04 Projects/Projects Board.md").read_text())
+    def test_personal_core_settings_never_staged(self):
+        folder = self.live / ".obsidian"
+        (folder / "snippets").mkdir(parents=True)
+        for name in ["app", "appearance", "hotkeys", "types", "webviewer"]:
+            (folder / (name + ".json")).write_text(json.dumps({"private": PRIVATE_SENTINEL}))
+        (folder / "snippets/private.css").write_text(PRIVATE_SENTINEL)
+        (folder / "snippets/lifeos.css").write_text("/* shipped */")
+        (self.live / ".claude").mkdir()
+        (self.live / ".claude/settings.json").write_text(json.dumps({"private": PRIVATE_SENTINEL}))
+        (self.live / ".claude/settings.local.json").write_text(json.dumps({"private": PRIVATE_SENTINEL}))
+        self.output.mkdir()
+        builder.copy_tree(str(self.live), str(self.output))
+        builder.reset_defaults(str(self.output))
+        for file in self.output.rglob("*"):
+            if file.is_file(): self.assertNotIn(PRIVATE_SENTINEL, file.read_text(), file.name)
+        self.assertTrue((self.output / ".obsidian/snippets/lifeos.css").is_file())
+        self.assertFalse((self.output / ".obsidian/snippets/private.css").exists())
+        self.assertTrue((self.output / ".claude/settings.json").is_file())
+        self.assertFalse((self.output / ".claude/settings.local.json").exists())
+    def test_repository_uses_the_reviewed_defaults(self):
+        root, defaults = HERE.parent, HERE / "template/defaults"
+        for file in [*(defaults / ".obsidian").glob("*.json"), defaults / ".claude/settings.json", defaults / ".claude-obsidian.json"]:
+            self.assertEqual(file.read_text(), (root / file.relative_to(defaults)).read_text(), file.name)
+        for board in builder.BOARD_DEFAULTS:
+            self.assertEqual(builder.empty_board(board), (root / board).read_text(), board)
     def test_archive_path_rules(self):
         for path in ["../escape", "/absolute", "root/../escape", "root\\escape", "C:/escape", "root//file"]:
             self.assertFalse(safe_name(path))

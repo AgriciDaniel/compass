@@ -8,7 +8,7 @@ The repository is maintainer source, not an already-built distribution. Keep the
 
 CI runs the application and release-safety contracts, builds a fresh candidate outside the checkout, verifies its exact manifest, and checks disposable archive extraction. The generated `MANIFEST.sha256`, workspace state, ZIP, and checksum are build outputs, not source files to commit. CI does not establish native acceptance or publish a release.
 
-1. Run `node scripts/verify_life_os_app.mjs .`, `node scripts/verify_assistant_contracts.mjs .`, and `python3 scripts/verify_release_safety.py`.
+1. Run `node scripts/verify_life_os_app.mjs .`, `node scripts/verify_assistant_contracts.mjs .`, `node scripts/verify_quickadd_existing_notes.mjs .`, `python3 scripts/verify_shipped_settings.py .`, and `python3 scripts/verify_release_safety.py`.
 2. Choose an explicit version and a fresh output name outside the working vault. Existing destinations and archives are refused.
 3. Build a sanitized local candidate:
 
@@ -22,7 +22,7 @@ python3 scripts/build_template.py --out ../life-os-releases --name LifeOS-1.1.0-
 
 Raw plugin settings are never copied to staging. The builder reconstructs allowlisted settings first, strips machine-local state, and uses private staging. Unknown plugin settings are omitted. This favors safe defaults over preserving every customization.
 
-Files covered by reviewed defaults are skipped before copying. Canonical project and writing boards are rebuilt empty, without reading their live cards or lane names. Other personal boards receive no filename-based exemption. Planning, task, and knowledge-layer personal state comes only from reviewed defaults. Desktop metadata and local agent directories are excluded; core appearance and webviewer state are reset. Review functional behavior after these resets, especially capture and board creation. A passing scan is not proof that every allowed source file has been manually reviewed.
+Files covered by reviewed defaults are skipped before copying. Canonical project and writing boards are rebuilt empty, without reading their live cards or lane names. Other personal boards receive no filename-based exemption. Planning, task, and knowledge-layer personal state comes only from reviewed defaults. Desktop metadata and local agent directories are excluded; core app, appearance, hotkey, property type and Web viewer settings, `.claude/settings.json` and `.claude-obsidian.json` come from reviewed defaults, and only the two named CSS snippets are copied. Review functional behavior after these resets, especially capture and board creation. A passing scan is not proof that every allowed source file has been manually reviewed.
 
 ## Human review before distribution
 

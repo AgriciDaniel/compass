@@ -33,6 +33,7 @@ jobs:
           node scripts/verify_life_os_app.mjs .
           node scripts/verify_assistant_contracts.mjs .
           node scripts/verify_quickadd_existing_notes.mjs .
+          python3 scripts/verify_shipped_settings.py .
           python3 scripts/verify_release_safety.py
 
       - name: Build and verify sanitized template

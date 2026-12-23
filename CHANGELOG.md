@@ -6,6 +6,8 @@ Format: Added, Changed, Templates (manual merge notes), Plugins, Breaking. Semve
 
 ### Fixed (audit round 2, December 2026)
 - **Your notes:** opening today's, this week's, this quarter's or the retreat note, or creating a record with a name that exists, now opens the existing note. Before, QuickAdd asked what to do and offered "Overwrite file". The setting used a field name that QuickAdd 2.23.0 no longer reads. 1.0.2 has the same fault: there, choose "Do nothing" if QuickAdd asks.
+- Settings the development build had lost are back: eight hotkeys, the two CSS snippets, Web viewer, attachment folder, link updates, property types, Kanban date defaults, Agent Client default agent and export folder. The build now also ships `.claude/settings.json` and `.claude-obsidian.json`, as the README says.
+- The five boards have their documented lanes and note settings again, so the newsletter, video and article idea captures find `## Backlog` (reported in pull request #6). `scripts/verify_shipped_settings.py` compares the guides with the settings in the repository and in every build.
 
 ### Release preparation hardening
 - Skip live personal defaults before staging; rebuild canonical boards empty instead of copying live cards; remove the arbitrary Board.md exemption; reset core machine state and omit local agent directories.

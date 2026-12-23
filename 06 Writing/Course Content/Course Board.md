@@ -2,10 +2,26 @@
 kanban-plugin: board
 ---
 
-# Course Board
+## Backlog
 
-## Ideas
 
-## In progress
+## Outlining
 
-## Done
+
+## Drafting
+
+
+## Editing
+
+
+## Ready to publish
+
+
+## Published
+
+
+%% kanban:settings
+```
+{"kanban-plugin":"board","lane-width":220,"new-note-folder":"06 Writing/Course Content","new-note-template":"Templates/Course Lesson.md","show-checkboxes":false,"link-date-to-daily-note":true}
+```
+%%

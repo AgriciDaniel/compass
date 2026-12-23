@@ -3,5 +3,11 @@
   "show-checkboxes": false,
   "lane-width": 240,
   "date-format": "YYYY-MM-DD",
-  "time-format": "HH:mm"
+  "time-format": "HH:mm",
+  "date-trigger": "@",
+  "date-display-format": "YYYY-MM-DD",
+  "link-date-to-daily-note": true,
+  "show-relative-date": true,
+  "prepend-archive-date": true,
+  "prepend-archive-format": "YYYY-MM-DD"
 }

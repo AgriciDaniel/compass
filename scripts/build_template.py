@@ -29,14 +29,26 @@ DROP_GLOBS = [
 USER_CONTENT = ["01 Journal/", "02 Retreats/", "04 Projects/", "05 People/", "06 Writing/", "07 Library/",
                 "09 Reading/Chapters/", "09 Reading/Verses/", "09 Reading/Study Notes/", "09 Reading/Topics/"]
 KEEP_IN_USER_FOLDERS = re.compile(r".* Board\.md$")
+WRITING_LANES = ["Backlog", "Outlining", "Drafting", "Editing", "Ready to publish", "Published"]
+PROJECT_LANES = ["Ideas", "This quarter", "In progress", "Waiting on someone", "Done"]
+# board: lanes, template for a card that becomes a note, settings beyond the shared ones
 BOARD_DEFAULTS = {
-    "04 Projects/Projects Board.md": "Projects Board",
-    "06 Writing/Newsletters/Newsletter Board.md": "Newsletter Board",
-    "06 Writing/YouTube Scripts/YouTube Board.md": "YouTube Board",
-    "06 Writing/Articles/Article Board.md": "Article Board",
-    "06 Writing/Course Content/Course Board.md": "Course Board",
+    "04 Projects/Projects Board.md": (PROJECT_LANES, "Templates/Project.md", {"lane-width": 240, "show-relative-date": True, "date-trigger": "@", "date-format": "YYYY-MM-DD"}),
+    "06 Writing/Newsletters/Newsletter Board.md": (WRITING_LANES, "Templates/Newsletter.md", {}),
+    "06 Writing/YouTube Scripts/YouTube Board.md": (WRITING_LANES, "Templates/YouTube Script.md", {}),
+    "06 Writing/Articles/Article Board.md": (WRITING_LANES, "Templates/Article.md", {}),
+    "06 Writing/Course Content/Course Board.md": (WRITING_LANES, "Templates/Course Lesson.md", {}),
 }
+SNIPPETS = ("lifeos.css", "vault-colors.css")
 READING_PATHS = ["09 Reading", "Guide/07 Workflow - Daily Reading.md", "scripts/generate_reading_plan.py", "scripts/split_bible.py", "Templates/Study Note.md"]
+
+def empty_board(rel):
+    """The empty board that ships. No title heading: Kanban shows every heading as a lane."""
+    lanes, template, extra = BOARD_DEFAULTS[rel]
+    settings = {"kanban-plugin": "board", "lane-width": 220, "new-note-folder": os.path.dirname(rel), "new-note-template": template,
+                "show-checkboxes": False, "link-date-to-daily-note": True, **extra}
+    return ("---\nkanban-plugin: board\n---\n\n" + "".join("## %s\n\n\n" % lane for lane in lanes)
+            + "%% kanban:settings\n```\n" + json.dumps(settings, separators=(",", ":")) + "\n```\n%%\n")
 
 def dropped(rel):
     if rel.startswith("Meta/attachments/"):
@@ -76,9 +88,13 @@ def copy_tree(live, out):
             if rel.startswith(".obsidian/") and not rel.startswith(".obsidian/plugins/"):
                 name = rel.removeprefix(".obsidian/")
                 settings = None
-                if name == "app.json": settings = {"newFileLocation": "current"}
-                elif name in ("appearance.json", "types.json", "webviewer.json"): settings = {}
-                elif name == "core-plugins.json":
+                if name.startswith("snippets/"):
+                    if f in SNIPPETS:
+                        target = Path(out, rel)
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(source, target)
+                    continue
+                if name == "core-plugins.json":
                     original = json.loads(Path(source).read_text())
                     if not isinstance(original, dict): raise ValueError("Unsupported core plugin settings")
                     settings = {key: value for key, value in original.items() if isinstance(value, bool)}
@@ -88,9 +104,6 @@ def copy_tree(live, out):
                     if not isinstance(original, list) or any(not isinstance(value, str) or not re.fullmatch(r"[a-z0-9-]+", value) for value in original):
                         raise ValueError("Unsupported plugin inventory")
                     settings = original
-                elif name == "hotkeys.json":
-                    original = json.loads(Path(source).read_text())
-                    settings = {key: value for key, value in original.items() if key.startswith("life-os-app:")}
                 if settings is not None:
                     target = Path(out, rel)
                     target.parent.mkdir(parents=True, exist_ok=True)
@@ -99,7 +112,7 @@ def copy_tree(live, out):
             if rel in BOARD_DEFAULTS:
                 target = Path(out, rel)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text("---\nkanban-plugin: board\n---\n\n# " + BOARD_DEFAULTS[rel] + "\n\n## Ideas\n\n## In progress\n\n## Done\n", encoding="utf-8")
+                target.write_text(empty_board(rel), encoding="utf-8")
                 continue
             if rel.startswith(".obsidian/plugins/") and f != "data.json" and f not in ("main.js", "manifest.json", "styles.css", "LICENSE"):
                 continue
@@ -122,7 +135,8 @@ def copy_tree(live, out):
 def safe_plugin_settings(plugin, source):
     fixed = {
         "obsidian-local-rest-api": {"enableInsecureServer": True},
-        "agent-client": {"savedSessions": [], "autoAllowPermissions": False, "customAgents": [], "presetAgents": {}, "autoMentionActiveNote": False, "expandWikilinkContext": False},
+        "agent-client": {"savedSessions": [], "autoAllowPermissions": False, "customAgents": [], "presetAgents": {}, "defaultAgentId": "claude-code-acp", "autoMentionActiveNote": False, "expandWikilinkContext": False,
+                         "exportSettings": {"defaultFolder": "Meta/Agent Chats", "imageCustomFolder": "Meta/Agent Chats", "frontmatterTag": "agent-client", "autoExportOnNewChat": False, "autoExportOnCloseChat": False}},
         "seo": {"scanDirectories": "06 Writing", "checkExternalLinks": False},
         "omnisearch": {"httpApiEnabled": False, "DANGER_httpHost": None},
         "life-os-app": {},
@@ -135,7 +149,8 @@ def safe_plugin_settings(plugin, source):
         "periodic-notes": ["daily", "weekly", "monthly", "quarterly", "yearly", "hasMigratedDailyNoteSettings", "hasMigratedWeeklyNoteSettings"],
         "quickadd": ["choices", "templateFolderPaths", "migrations", "version"],
         "obsidian-tasks-plugin": ["globalQuery", "globalFilter", "removeGlobalFilter", "taskFormat", "setCreatedDate", "setDoneDate", "setCancelledDate", "recurrenceOnNextLine"],
-        "obsidian-kanban": ["kanban-plugin", "show-checkboxes", "lane-width", "date-format", "time-format"],
+        "obsidian-kanban": ["kanban-plugin", "show-checkboxes", "lane-width", "date-format", "time-format",
+                            "date-trigger", "date-display-format", "link-date-to-daily-note", "show-relative-date", "prepend-archive-date", "prepend-archive-format"],
     }
     if plugin not in allowed:
         return None
@@ -171,7 +186,8 @@ def validate_destination(live, output_root, name):
 
 def reset_defaults(out):
     src = os.path.join(HERE, "template", "defaults")
-    required = ["Meta/Compass Config.md", "03 Planning/Life Theme.md", "03 Planning/Core Values.md", "03 Planning/Ideal Week.md", "08 Tasks/Tasks.md"]
+    required = [".claude/settings.json", ".claude-obsidian.json", *(".obsidian/%s.json" % n for n in ("app", "appearance", "hotkeys", "types", "webviewer")),
+                "Meta/Compass Config.md", "03 Planning/Life Theme.md", "03 Planning/Core Values.md", "03 Planning/Ideal Week.md", "08 Tasks/Tasks.md"]
     if any(not Path(src, rel).is_file() or Path(src, rel).is_symlink() for rel in required):
         raise ValueError("Clean source defaults are missing or unsafe")
     for root, _, files in os.walk(src):
