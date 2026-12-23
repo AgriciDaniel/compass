@@ -990,6 +990,11 @@ try {
 
   // Where the reader was: scroll, focus and open details, on a redraw caused by something else.
   const realSnapshot = view.taskSnapshot;
+  const task = (text, path = "08 Tasks/Tasks.md", more = {}) => ({ text, path, line: 1, due: "", scheduled: "", overdue: true, ...more });
+  const showTasks = (...tasks) => { view.taskSnapshot = { ...realSnapshot, tasks, state: "ready", error: "" }; };
+  const focusOn = (text) => everyElement(view.contentEl).find((element) => element.tag === "button" && element.textContent.includes(text)).focus();
+  const focusedText = () => fakeDocument.activeElement?.textContent || "nothing";
+  const seven = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"].map((name) => task(name));
   view.activeScreen = "home";
   view.render();
   view.contentEl.scrollTop = 300;
@@ -998,7 +1003,62 @@ try {
   view.activeScreen = "focus";
   view.render();
   check("another screen starts at the top", view.contentEl.scrollTop === 0, String(view.contentEl.scrollTop));
+  showTasks(...seven);
+  view.render();
+  focusOn("Two");
+  view.render();
+  check("focus stays on the same task", focusedText().includes("Two"), focusedText());
+  showTasks(...seven.filter((item) => item.text !== "One"));
+  view.render();
+  check("focus follows a task that moved up", focusedText().includes("Two"), focusedText());
+  showTasks(...seven.filter((item) => !["One", "Two"].includes(item.text)), task("Eight"));
+  view.render();
+  check("focus never moves to another task", focusedText() === "nothing", focusedText());
+  showTasks(task("Call Bob", "04 Projects/A.md"));
+  view.render();
+  focusOn("Call Bob");
+  showTasks(task("Call Bob", "04 Projects/B.md"));
+  view.render();
+  check("focus never moves to a task with the same words in another note", focusedText() === "nothing", focusedText());
+  // The same words twice in one note: nothing tells them apart, so neither gets the focus.
+  const twins = [task("Twin"), task("Twin", "08 Tasks/Tasks.md", { line: 9 })];
+  const twinRows = () => everyElement(view.contentEl).filter((element) => element.tag === "button" && element.textContent.includes("Twin"));
+  showTasks(...twins);
+  view.render();
+  twinRows()[1].focus();
+  view.render();
+  const amongTwins = focusedText();
+  twinRows()[0].focus();
+  showTasks(twins[1]);
+  view.render();
+  check("focus is dropped when two tasks cannot be told apart", amongTwins === "nothing" && focusedText() === "nothing", `${amongTwins}, ${focusedText()}`);
+
+  view.activeScreen = "people";
+  const discussed = (path) => task("Ask about Friday #p/person", path, { discuss: true });
+  showTasks(discussed("04 Projects/A.md"));
+  view.render();
+  focusOn("Ask about Friday");
+  showTasks(discussed("04 Projects/B.md"));
+  view.render();
+  check("focus never moves to a conversation from another note", focusedText() === "nothing", focusedText());
+  focusOn("tagged open");
+  const cardText = focusedText();
+  showTasks(discussed("04 Projects/B.md"), task("Second #p/person"));
+  view.render();
+  check("a note card keeps focus when its counts change", focusedText() !== cardText && focusedText().includes("2 tagged open"), focusedText());
+
+  view.activeScreen = "focus";
+  view.render();
+  focusOn("Overdue · 2");
+  showTasks(task("Only one"));
+  view.render();
+  check("a filter keeps focus when its count changes", focusedText() === "Overdue · 1", focusedText());
   view.activeScreen = "review";
+  view.render();
+  focusOn("Include samples");
+  fakeDocument.activeElement.handlers.click();
+  check("the samples switch keeps focus when its label changes", focusedText() === "Samples on", focusedText());
+  view.includeExamples = false;
   const details = () => everyElement(view.contentEl).find((element) => element.className === "life-os-chart-details");
   view.render();
   details().open = true;

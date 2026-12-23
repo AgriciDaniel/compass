@@ -683,33 +683,25 @@ class LifeOSHomeView extends ItemView {
   }
 
   // Scroll position, keyboard focus and open details survive a redraw of the same screen.
+  // Focus returns only to the same control. With any doubt it is dropped, so Enter never opens another note.
   rememberPlace(force) {
     const root = this.contentEl;
     const sameScreen = this.renderedScreen === this.activeScreen;
     this.renderedScreen = this.activeScreen;
-    const active = root.ownerDocument?.activeElement;
-    if (!root.querySelectorAll) return () => {};
-    const nameOf = (element) => element.getAttribute("aria-label") || element.textContent;
-    const like = (element) => [...root.querySelectorAll(element.tagName)].filter((other) => other.className === element.className);
-    let position = null;
-    if (active && active !== root && root.contains(active)) {
-      const siblings = like(active), name = nameOf(active);
-      position = {
-        tag: { tagName: active.tagName, className: active.className }, name, count: siblings.length, index: siblings.indexOf(active),
-        nth: siblings.filter((other) => nameOf(other) === name).indexOf(active),
-      };
-    }
+    const keyOf = (element) => element.getAttribute("data-place") ||
+      JSON.stringify([element.tagName, element.className, element.getAttribute("aria-label") || element.textContent]);
+    const onlyOne = (key) => {
+      const same = [...root.querySelectorAll("button, select, summary, input, [tabindex]")].filter((element) => keyOf(element) === key);
+      return same.length === 1 ? same[0] : null;
+    };
+    const active = root.ownerDocument.activeElement;
+    const key = active && active !== root && root.contains(active) ? keyOf(active) : "";
+    const wasOnlyOne = Boolean(key && onlyOne(key));
     const top = root.scrollTop;
     const open = sameScreen && !force ? [...root.querySelectorAll("details[open]")].map((details) => details.className) : [];
     return () => {
       for (const details of root.querySelectorAll("details")) if (open.includes(details.className)) details.open = true;
-      if (position) {
-        const candidates = like(position.tag);
-        const sameName = candidates.filter((other) => nameOf(other) === position.name)[position.nth];
-        // A label can change with its count or state; then the same place in an unchanged list is the same control.
-        const samePlace = sameScreen && candidates.length === position.count ? candidates[position.index] : null;
-        (sameName || samePlace)?.focus({ preventScroll: true });
-      }
+      if (wasOnlyOne) onlyOne(key)?.focus({ preventScroll: true });
       if (sameScreen) root.scrollTop = top;
     };
   }
@@ -874,7 +866,7 @@ class LifeOSHomeView extends ItemView {
     }
     const sample = controls.createEl("button", {
       text: this.includeExamples ? "Samples on" : "Include samples",
-      attr: { "aria-pressed": String(this.includeExamples) },
+      attr: { "aria-pressed": String(this.includeExamples), "data-place": "samples" },
     });
     sample.type = "button";
     sample.addEventListener("click", () => { this.includeExamples = !this.includeExamples; this.render(); });
@@ -1700,7 +1692,7 @@ class LifeOSHomeView extends ItemView {
     const grid = section.createDiv({ cls: "life-os-record-grid" });
     for (const file of visible.slice(0, this.itemLimit)) {
       const data = this.getFrontmatter(file);
-      const button = grid.createEl("button", { cls: "life-os-record-card" });
+      const button = grid.createEl("button", { cls: "life-os-record-card", attr: { "data-place": `note ${file.path}` } });
       button.type = "button";
       if (this.activeScreen === "library" && this.visualEnabled()) {
         button.addClass("life-os-shelf-card");
@@ -1728,7 +1720,7 @@ class LifeOSHomeView extends ItemView {
       const entries = visible.flatMap(file => this.tasksForRecord(file, "p").filter(task => task.discuss).map(task => ({ file, task })));
       discussion.createEl("p", { text: this.taskSnapshot && !this.taskSnapshot.error ? `${entries.length} indexed person-discussion links${this.taskSnapshot.state === "partial" ? " · partial index" : ""}. Explicit person tags only.` : "Task index unavailable." });
       for (const {file, task} of entries.slice(0, this.itemLimit)) {
-        const button = discussion.createEl("button", { text: `${this.getFileTitle(file)} · ${task.text}` });
+        const button = discussion.createEl("button", { text: `${this.getFileTitle(file)} · ${task.text}`, attr: { "data-place": `talk ${file.path} ${task.path} ${task.text}` } });
         button.type = "button";
         button.addEventListener("click", () => void this.openPath(task.path, task.line));
       }
@@ -2042,7 +2034,7 @@ class LifeOSHomeView extends ItemView {
     section.createEl("p", { text: "One group per indexed open task. Past scheduled dates without a current due date fall under Other. Partial indexing may omit tasks." });
     for (const [id, label] of [["all", "All"], ["overdue", "Overdue"], ["today", "Today"], ["upcoming", "Upcoming"], ["unscheduled", "Unscheduled / other"]]) {
       const count = this.taskSnapshot?.tasks.filter(task => id === "all" || this.taskGroup(task) === id).length;
-      const button = section.createEl("button", { text: `${label} · ${count ?? "Loading"}`, attr: { "aria-pressed": String(this.focusGroup === id) } });
+      const button = section.createEl("button", { text: `${label} · ${count ?? "Loading"}`, attr: { "aria-pressed": String(this.focusGroup === id), "data-place": `filter ${id}` } });
       button.type = "button";
       button.addEventListener("click", () => { this.focusGroup = id; this.render(); });
     }
@@ -2117,6 +2109,7 @@ class LifeOSHomeView extends ItemView {
           : task.dueToday || task.scheduledToday
             ? "life-os-task-row is-today"
             : "life-os-task-row",
+        attr: { "data-place": `task ${task.path} ${task.text}` },
       });
       button.type = "button";
       const marker = button.createSpan({ cls: "life-os-task-marker" });
