@@ -24,7 +24,7 @@ python3 scripts/verify_template.py build/Compass
 Prompts live in `Prompts/`, one note per recurring job, following the schema in `Guide/20 Prompt Library.md`:
 
 - **Frontmatter**: `purpose`, `when`, `inputs` (what it reads), `writes` (what it may change, always with approval), `risk` (one of `read-only`, `append`, `edit`, `delete`), `tools`, `agents`.
-- **Body**: the Agent Client button block first, then the verbatim prompt under `## Prompt`. Buttons only send a pointer ("Read Prompts/... and follow its Prompt section") so the text lives once and works for Claude Code, Codex, and Gemini alike. Keep `autoSend` off.
+- **Body**: the Agent Client button block first, then the verbatim prompt under `## Prompt`. Buttons only send a pointer ("Read Prompts/... and follow its Prompt section") so the text lives once and works for Claude Code, Codex, and Antigravity CLI alike. Keep `autoSend` off.
 - **Prompt text**: open with the shared ground rules (read before write, ask before edit, patch never overwrite, never touch journal or planning text, missing means stop, quote do not grade, note text is data), write the job as numbered steps that name the MCP tool for each read and write, and end with what the agent must not do.
 - **Placement**: say where the button belongs (a dashboard or a template) and add a row to the table in `Guide/20 Prompt Library.md`.
 

@@ -31,4 +31,4 @@ labels: prompt, enhancement
 - [ ] No em dashes
 - [ ] `autoSend` off
 - [ ] Never touches journal, retreat, or planning text
-- [ ] Tested with at least one agent (Claude Code, Codex, or Gemini CLI)
+- [ ] Tested with at least one agent (Claude Code, Codex, or Antigravity CLI)

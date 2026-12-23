@@ -14,8 +14,8 @@ Boards are markdown, so "move this card to Drafting" is a `vault_patch` on the b
 
 ## Other agents
 - Codex (`~/.codex/config.toml`): `[mcp_servers.obsidian]` with `url = "http://127.0.0.1:27123/mcp"` and a bearer token from an environment variable. Check the current Codex docs for the exact key names.
-- Gemini CLI (`~/.gemini/settings.json`): `"mcpServers": {"obsidian": {"httpUrl": "http://127.0.0.1:27123/mcp", "headers": {"Authorization": "Bearer <key>"}}}`. Check the current Gemini CLI docs.
-- Run Codex in its default approval mode and Gemini CLI without auto-approve inside this vault; `AGENTS.md` rule 2 (ask before edit) is the behaviour floor.
+- Antigravity CLI (`~/.gemini/config/mcp_config.json`): `"mcpServers": {"obsidian": {"serverUrl": "http://127.0.0.1:27123/mcp", "headers": {"Authorization": "Bearer <key>"}}}`. It does not accept the `httpUrl` name that Gemini CLI used. It can also read `.agents/mcp_config.json` in the vault, but do not put the key there.
+- Run Codex in its default approval mode and Antigravity CLI without auto-approve inside this vault; `AGENTS.md` rule 2 (ask before edit) is the behaviour floor.
 - `.claude/settings.json` pre-approves the read-only tools for Claude Code (`vault_read`, `vault_list`, `vault_get_document_map`, `search_*`, `tag_list`, `active_file_get_path`, `command_list`, `open_file`); everything that writes or executes still asks.
 
 ## Setup on a machine (once)

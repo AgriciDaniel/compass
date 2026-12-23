@@ -25,9 +25,31 @@ HOTKEY_COMMANDS = {
 }
 
 
+# Statements that stopped being true. Sources and dates read: scripts/FACTS.md
+RETIRED = {
+    "Codex, Gemini CLI": "Gemini CLI no longer serves personal logins; name Antigravity CLI",
+    "Codex or Gemini CLI": "Gemini CLI no longer serves personal logins; name Antigravity CLI",
+    "Codex, or Gemini CLI": "Gemini CLI no longer serves personal logins; name Antigravity CLI",
+    "Codex, and Gemini alike": "Gemini CLI no longer serves personal logins; name Antigravity CLI",
+    '- "gemini"': "Gemini CLI no longer serves personal logins; name Antigravity CLI",
+    "~/.gemini/settings.json": "Antigravity reads ~/.gemini/config/mcp_config.json",
+    '"httpUrl"': "Antigravity does not support httpUrl; use serverUrl",
+    "and a Claude account or API key": "the free Claude plan does not include Claude Code",
+    "maintainer-documented alternative": "the plugin documents AppImage or .deb instead of Flatpak",
+    "51736": "the Vault Lens quickstart now says 51361",
+    "titles not verified": "the video titles are known",
+}
+
+
 def problems(root):
     root = Path(root)
     found = []
+    for path in sorted(root.rglob("*.md")):
+        rel = path.relative_to(root).as_posix()
+        if rel in ("CHANGELOG.md", "scripts/FACTS.md") or rel.startswith(("scripts/template/", "build/", ".git/")):
+            continue
+        body = path.read_text(encoding="utf-8")
+        found += ["%s still says %r: %s" % (rel, phrase, why) for phrase, why in RETIRED.items() if phrase in body]
 
     def expect(ok, message):
         if not ok:

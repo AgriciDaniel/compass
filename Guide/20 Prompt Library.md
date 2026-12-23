@@ -1,4 +1,4 @@
-Recurring jobs for your AI agent live in `Prompts/`, one note per job. Each note is complete on its own: paste its **Prompt** section into any agent that has the `obsidian` MCP tools, or press the note's button inside Obsidian (Agent Client plugin). Buttons only send a pointer ("Read Prompts/... and follow its Prompt section"), so the text lives once and works for Claude Code, Codex, and Gemini alike.
+Recurring jobs for your AI agent live in `Prompts/`, one note per job. Each note is complete on its own: paste its **Prompt** section into any agent that has the `obsidian` MCP tools, or press the note's button inside Obsidian (Agent Client plugin). Buttons only send a pointer ("Read Prompts/... and follow its Prompt section"), so the text lives once and works for Claude Code, Codex, and Antigravity CLI alike.
 
 ## The library
 | # | Prompt | When | Risk |
