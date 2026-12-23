@@ -4,6 +4,9 @@ Format: Added, Changed, Templates (manual merge notes), Plugins, Breaking. Semve
 
 ## Unreleased
 
+### Fixed (audit round 2, December 2026)
+- **Your notes:** opening today's, this week's, this quarter's or the retreat note, or creating a record with a name that exists, now opens the existing note. Before, QuickAdd asked what to do and offered "Overwrite file". The setting used a field name that QuickAdd 2.23.0 no longer reads. 1.0.2 has the same fault: there, choose "Do nothing" if QuickAdd asks.
+
 ### Release preparation hardening
 - Skip live personal defaults before staging; rebuild canonical boards empty instead of copying live cards; remove the arbitrary Board.md exemption; reset core machine state and omit local agent directories.
 - Add disposable archive restore verification with checksum, traversal, duplicate-path, file-type, inventory, and per-file integrity checks. Eleven release-safety tests cover core rejection paths.

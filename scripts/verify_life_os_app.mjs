@@ -101,7 +101,8 @@ const invalidRecordChoices = recordChoiceContracts.filter(
       choice.templatePath === templatePath &&
       choice.folder?.folders?.includes(folder) &&
       choice.fileNameFormat?.format?.includes("{{VALUE:") &&
-      choice.fileExistsMode === "Nothing"
+      choice.fileExistsBehavior?.kind === "apply" &&
+      choice.fileExistsBehavior?.mode === "doNothing"
     );
   }
 );
