@@ -203,6 +203,13 @@ try {
   });
   assert.ok(calm.top>0,'the screen under test scrolls');
   assert.deepEqual(calm,{top:calm.top,after:calm.top,focus:'90 days',details:true,renders:3,grown:0,hidden:0,shown:1,again:1,otherScreen:0});
+  // Same promises on Home, where the browser itself does not keep the place.
+  const place=await page.evaluate(()=>{
+    const root=document.querySelector('#root'),view=window.view,result={};
+    view.activeScreen='home';view.render();root.scrollTop=300;view.render();result.home=root.scrollTop;
+    return result;
+  });
+  assert.deepEqual(place,{home:300});
   await page.evaluate(()=>window.view.onClose());
   console.log('Dashboard browser checks passed: ten modules, Home spacing, preview/full Brain navigation, workload groups, project counts, discussion links, board previews, Library filters and remote-cover rejection, AI branches, per-module controls, narrow widths, calm refresh and light-theme smoke check. Synthetic fixture only.');
 }finally{await browser.close();}

@@ -156,16 +156,39 @@ check(
   capabilityHits.join(", ")
 );
 
+const fakeDocument = { activeElement: null };
 class FakeElement {
   constructor(tag = "div", options = {}) {
     this.tag = tag;
     this.options = options;
     this.children = [];
     this.handlers = {};
+    this.scrollTop = 0;
+    this.ownerDocument = fakeDocument;
   }
 
+  // As in a browser: emptying loses the scroll position and the focus inside.
   empty() {
+    if (this.contains(fakeDocument.activeElement)) fakeDocument.activeElement = null;
     this.children = [];
+    this.scrollTop = 0;
+  }
+
+  get tagName() { return this.tag.toUpperCase(); }
+  get className() { return this.options.cls || ""; }
+  get textContent() { return (this.ownText ?? this.options.text ?? "") + this.children.map((child) => child.textContent).join(""); }
+  set textContent(text) { this.ownText = text; }
+  getAttribute(name) { return this.options.attr?.[name] ?? null; }
+  contains(other) { return other === this || this.children.some((child) => child.contains(other)); }
+  focus() { fakeDocument.activeElement = this; }
+  // Tag names, [attribute] and details[open], which is all the app asks for.
+  querySelectorAll(selector) {
+    const wanted = selector.split(",").map((part) => part.trim().match(/^([a-z]*)(?:\[([a-z-]+)\])?$/i));
+    return this.children.flatMap((child) => [
+      ...(wanted.some(([, tag, name]) => (!tag || child.tag === tag.toLowerCase()) &&
+        (!name || (name === "open" ? child.open === true : child.getAttribute(name) !== null))) ? [child] : []),
+      ...child.querySelectorAll(selector),
+    ]);
   }
 
   addClass(name) { this.options.cls = `${this.options.cls || ""} ${name}`.trim(); }
@@ -964,7 +987,28 @@ try {
   await settle();
   check("a hidden view catches up when shown", drawn.length === 1, `${drawn.length} redraws`);
   delete view.contentEl.isShown;
+
+  // Where the reader was: scroll, focus and open details, on a redraw caused by something else.
+  const realSnapshot = view.taskSnapshot;
+  view.activeScreen = "home";
+  view.render();
+  view.contentEl.scrollTop = 300;
+  view.render();
+  check("scroll survives a redraw of the same screen", view.contentEl.scrollTop === 300, String(view.contentEl.scrollTop));
+  view.activeScreen = "focus";
+  view.render();
+  check("another screen starts at the top", view.contentEl.scrollTop === 0, String(view.contentEl.scrollTop));
+  view.activeScreen = "review";
+  const details = () => everyElement(view.contentEl).find((element) => element.className === "life-os-chart-details");
+  view.render();
+  details().open = true;
+  view.render();
+  check("open details stay open", details().open === true);
+
+  view.taskSnapshot = realSnapshot;
+  view.activeScreen = "home";
   delete view.render;
+  view.render();
 
   // One tag rule in five places: both templates, the Projects dashboard, the app and the guide text.
   const tagCases = {
