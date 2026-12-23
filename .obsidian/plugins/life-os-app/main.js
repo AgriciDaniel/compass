@@ -533,7 +533,8 @@ class LifeOSCaptureModal extends Modal {
         const copy = button.createSpan();
         copy.createEl("strong", { text: action.label });
         copy.createEl("small", { text: action.description });
-        this.registerDomEvent(button, "click", () => {
+        // A Modal has no registerDomEvent; the button and its listener go when the window empties.
+        button.addEventListener("click", () => {
           this.close();
           this.plugin.runCommand(action.command, action.label);
         });
@@ -1105,11 +1106,15 @@ class LifeOSHomeView extends ItemView {
       label: "Daily questions",
       description: "Run the guided evening check-in.",
       primary: true,
-      onClick: () =>
-        this.runCommand(
-          "templater-obsidian:Templates/Daily Questions Prompt.md",
-          "Daily questions"
-        ),
+      // Templater writes into the open note, so today's note has to be open first.
+      onClick: async () => {
+        if (await this.openPath(data.path)) {
+          this.runCommand(
+            "templater-obsidian:Templates/Daily Questions Prompt.md",
+            "Daily questions"
+          );
+        }
+      },
     });
   }
 
@@ -2203,7 +2208,7 @@ class LifeOSHomeView extends ItemView {
 
     if (!(file instanceof TFile)) {
       new Notice(`Life OS could not find ${path}.`);
-      return;
+      return false;
     }
 
     const leaf = this.app.workspace.getLeaf("tab");
@@ -2215,6 +2220,7 @@ class LifeOSHomeView extends ItemView {
       editor.scrollIntoView?.({ from: position, to: position }, true);
     }
     await this.app.workspace.revealLeaf(leaf);
+    return true;
   }
 
   pluginLoaded(id) {

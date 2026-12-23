@@ -218,9 +218,9 @@ class ItemView extends Component {
   }
 }
 
-class Modal extends Component {
+// As in Obsidian's API: a Modal is not a Component and has no registerDomEvent.
+class Modal {
   constructor(app) {
-    super();
     this.app = app;
     this.contentEl = new FakeElement();
     Modal.lastOpened = this;
@@ -757,12 +757,83 @@ try {
       editorCalls[0]?.[1]?.line === 6
   );
 
-  plugin.openCapture();
+  const attempt = async (action) => {
+    try { return await action(); } catch (error) { return error; }
+  };
+  const captureError = await attempt(() => plugin.openCapture());
   check(
     "capture modal renders three action groups",
     (Modal.lastOpened?.contentEl.children || []).filter((child) =>
       treeHasClass(child, "life-os-capture-section")
-    ).length === 3
+    ).length === 3,
+    captureError?.message
+  );
+  const everyElement = (element) => [element, ...element.children.flatMap(everyElement)];
+  const labelOf = (button) => everyElement(button).find((element) => element.options.cls === "life-os-action-label")?.options.text;
+  const captureButtons = () => everyElement(Modal.lastOpened.contentEl).filter((element) => element.tag === "button");
+  // Expected routes come from QuickAdd's own settings, not from the menu under test.
+  const expectedRoutes = quickAdd.choices
+    .filter((choice) => choice.type === "Capture" || choice.id.startsWith("lifeos-new-"))
+    .map((choice) => `quickadd:choice:${choice.id}`).sort();
+  const ranRoutes = [], stillOpen = [];
+  const executeCommand = fakeApp.commands.executeCommandById;
+  for (let index = 0; index < expectedRoutes.length; index += 1) {
+    await attempt(() => plugin.openCapture());
+    const button = captureButtons()[index];
+    fakeApp.commands.executeCommandById = (id) => {
+      ranRoutes.push(id);
+      if (Modal.lastOpened.contentEl.children.length) stillOpen.push(id);
+      return true;
+    };
+    await attempt(() => button.handlers.click());
+  }
+  fakeApp.commands.executeCommandById = executeCommand;
+  check(
+    "every capture button closes the window, then runs its own command",
+    expectedRoutes.length === 16 && ranRoutes.slice().sort().join() === expectedRoutes.join() && !stillOpen.length,
+    `${ranRoutes.length} of ${expectedRoutes.length} ran`
+  );
+
+  // Templater refuses the prompt without an open note, so today's note has to come first.
+  const pressDailyQuestions = async (screenView) => {
+    const events = [];
+    const { openPath, runCommand } = screenView;
+    const leaf = { view: {}, openFile: async (file) => { await null; events.push(`open ${file.path}`); } };
+    const normalLeaf = fakeApp.workspace.getLeaf;
+    fakeApp.workspace.getLeaf = () => leaf;
+    screenView.runCommand = (id) => { events.push(id); return true; };
+    const holder = new FakeElement();
+    screenView.renderTodayLive(holder);
+    const button = everyElement(holder).find((element) => element.tag === "button" && labelOf(element) === "Daily questions");
+    await attempt(() => button?.handlers.click());
+    await new Promise((resolve) => setImmediate(resolve));
+    Object.assign(screenView, { openPath, runCommand });
+    fakeApp.workspace.getLeaf = normalLeaf;
+    return { button, events };
+  };
+  const todayPath = "01 Journal/Daily/2026-09-09.md";
+  fakeFiles.push(new TFile(todayPath));
+  const evening = await pressDailyQuestions(view);
+  check(
+    "Daily questions opens today's note before the prompt",
+    evening.events.join(" > ") === `open ${todayPath} > templater-obsidian:Templates/Daily Questions Prompt.md`,
+    evening.button ? evening.events.join(" > ") : "button not found"
+  );
+  fakeFiles.pop();
+  // The note was there when the screen was drawn and is gone when the button is pressed.
+  const lookup = fakeApp.vault.getAbstractFileByPath, getTodayData = view.getTodayData;
+  view.getTodayData = () => {
+    const today = getTodayData.call(view);
+    fakeApp.vault.getAbstractFileByPath = (path) => path === todayPath ? null : lookup(path);
+    return { ...today, exists: true };
+  };
+  const vanished = await pressDailyQuestions(view);
+  Object.assign(view, { getTodayData });
+  fakeApp.vault.getAbstractFileByPath = lookup;
+  check(
+    "Daily questions does not run when today's note cannot be opened",
+    Boolean(vanished.button) && vanished.events.length === 0,
+    vanished.button ? vanished.events.join(" > ") : "button not found"
   );
   fakeLeaf.view = view;
   fakeApp.workspace.getLeavesOfType = () => [fakeLeaf];
