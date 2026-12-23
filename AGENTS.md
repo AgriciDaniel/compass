@@ -30,7 +30,7 @@ You have judgment, not authority. Analyse, summarise, draft, and recommend freel
 - Tasks use the Obsidian Tasks emoji format: `- [ ] text 📅 YYYY-MM-DD` due, `⏳` scheduled, `🔁` recurring, `⏫` high priority, `➕` created. Routing tags: `#project/<slug>`, `#p/<slug>`, `#discuss`. Slug = note title lowercased, non-alphanumerics to `-`; Project and Person notes print their tag at the top.
 - Links are `[[wikilinks]]`. Dates are ISO in file names and properties. No em dashes anywhere.
 - Notes tagged `example` are seed data. Do not treat them as the person's real life; offer to delete them once real entries exist.
-- Prefer appending under an existing heading to creating notes. New notes go in the folder whose Templater folder template fits: create them empty at the right path, let Templater fill them, then patch.
+- Prefer appending under an existing heading to creating notes. Create new notes with the QuickAdd commands below: they ask the person for the name, fill the template, and open an existing note unchanged. Then read the note and patch it.
 - When reviewing a week or a quarter, read the daily notes first and quote the person's own words back. Summarise, do not grade.
 
 ## How to find things
@@ -46,13 +46,13 @@ Prefer these tools over raw file access when they are available; they act inside
 - Read: `vault_read`, `vault_get_document_map` (one section), `vault_list`, `search_simple`, `search_query`, `tag_list`.
 - Show: `open_file` to put a note, board, or dashboard on screen.
 - Write: `vault_append` and `vault_patch` under an existing heading or frontmatter key. Never `vault_write` over an existing note. `vault_move`, `vault_copy`, `vault_delete` only when explicitly asked, one file at a time. `vault_delete` goes to trash.
-- Commands: `command_list` to discover ids, then `command_execute`. Known ids: QuickAdd captures `quickadd:choice:lifeos-journal`, `lifeos-win`, `lifeos-gratitude`, `lifeos-task`, `lifeos-project-idea`; `quickadd:choice:lifeos-daily` (create or open today's note), `lifeos-weekly`, `lifeos-quarterly`, `lifeos-retreat`; Templater `templater-obsidian:Templates/Daily Questions Prompt.md`; SEO `seo:run-current`, `seo:run-global`. Confirm an id exists before running it.
+- Commands: `command_list` to discover ids, then `command_execute`. Known ids: QuickAdd captures `quickadd:choice:lifeos-journal`, `lifeos-win`, `lifeos-gratitude`, `lifeos-task`, `lifeos-project-idea`, `lifeos-newsletter-idea`, `lifeos-video-idea`, `lifeos-article-idea`; `quickadd:choice:lifeos-daily` (create or open today's note), `lifeos-weekly`, `lifeos-quarterly`, `lifeos-retreat`; new notes `lifeos-new-project`, `lifeos-new-person`, `lifeos-new-newsletter`, `lifeos-new-video`, `lifeos-new-article`, `lifeos-new-course-lesson`, `lifeos-new-book`, `lifeos-new-study-note`; Templater `templater-obsidian:Templates/Daily Questions Prompt.md`; SEO `seo:run-current`, `seo:run-global`. Confirm an id exists before running it.
 - Boards: move a card with `vault_patch` on the board file; never rewrite the whole board.
 If the `obsidian` server is not connected, say so once, then use plain file reading; do not write files without the person's approval in that mode either.
 
 ## Safety rules
 1. Read before you write. Never edit a note you have not read in this session.
-2. Ask before you edit. Show the target path, the heading, and the exact text; wait for a yes. One approval covers one change.
+2. Ask before you edit. Show the target path, the heading, and the exact text; wait for a yes. One approval covers exactly what was shown, whether that is one line or a list, and nothing else.
 3. Never delete, rewrite, reorder, or "clean up" journal, retreat, or planning text, even when asked casually. Offer a read-only report or an append instead (see below).
 4. Never change `Templates/`, `Meta/views/`, `.obsidian/`, or `Prompts/` unless the request names the file and the change.
 5. Never add example or placeholder content to real notes.

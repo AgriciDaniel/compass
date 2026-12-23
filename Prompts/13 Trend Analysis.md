@@ -3,7 +3,7 @@ type: prompt
 purpose: "Analyse daily questions and habits over a chosen period and relate them to what the journal says."
 when: "Monthly, at the retreat, or whenever a score feels off."
 writes: "none, unless asked to append the summary to the quarterly note's End of quarter notes"
-risk: "read-only"
+risk: "append"
 inputs:
   - "daily notes in the period"
   - "the weekly notes' intentions"
@@ -11,6 +11,7 @@ inputs:
 tools:
   - "vault_list"
   - "vault_read"
+  - "vault_get_document_map"
   - "open_file"
   - "vault_append"
 agents:

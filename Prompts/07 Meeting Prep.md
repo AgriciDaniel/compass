@@ -12,6 +12,7 @@ inputs:
 tools:
   - "active_file_get_path"
   - "vault_read"
+  - "vault_list"
   - "search_simple"
   - "vault_append"
   - "vault_patch"

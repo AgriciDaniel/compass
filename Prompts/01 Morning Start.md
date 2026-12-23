@@ -13,6 +13,7 @@ tools:
   - "active_file_get_path"
   - "open_file"
   - "vault_read"
+  - "vault_list"
   - "vault_get_document_map"
   - "search_simple"
   - "command_execute"

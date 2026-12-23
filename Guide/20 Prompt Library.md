@@ -15,7 +15,7 @@ Recurring jobs for your AI agent live in `Prompts/`, one note per job. Each note
 | 10 | [[10 Writing Pipeline]] | any writing note | edit |
 | 11 | [[11 SEO Pre-publish Audit]] | before publishing | edit |
 | 12 | [[12 Research Capture]] | after clipping a page | append (Claude Code only) |
-| 13 | [[13 Trend Analysis]] | monthly | read-only |
+| 13 | [[13 Trend Analysis]] | monthly | append (the summary, only on request) |
 | 14 | [[14 What Matters Today]] | any time | read-only |
 | 15 | [[15 Vault Health Check]] | monthly, before sharing | read-only |
 | 16 | [[16 Onboarding Assistant]] | first session | delete (example notes, one at a time) |

@@ -18,7 +18,7 @@ Video: 5:52 to 7:53. "Without exaggeration, the single highest leverage day on m
 - Section 5's intentions are embedded into the quarterly note and from there into every weekly note. Write them once.
 
 ## Wheel of life areas (edit to taste)
-`wheel_faith`, `wheel_family`, `wheel_marriage`, `wheel_friends`, `wheel_health`, `wheel_career`, `wheel_finances`, `wheel_growth`. Rename in the template; the chart discovers whatever `wheel_*` exists.
+`wheel_health`, `wheel_relationships`, `wheel_family`, `wheel_career`, `wheel_finances`, `wheel_growth`, `wheel_fun`, `wheel_meaning`. Change them in the `wheel_areas` list in [[Compass Config]]; new retreat notes use it, and the chart discovers whatever `wheel_*` exists.
 
 ## Practices
 - Block a whole day. No cabin required (7:40).

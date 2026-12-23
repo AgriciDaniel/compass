@@ -11,6 +11,7 @@ tools:
   - "active_file_get_path"
   - "vault_read"
   - "vault_move"
+  - "vault_copy"
   - "/claude-obsidian:wiki-ingest"
   - "/claude-obsidian:save"
 agents:
