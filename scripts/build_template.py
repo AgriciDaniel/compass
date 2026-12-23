@@ -18,7 +18,7 @@ DROP_GLOBS = [
     ".directory", ".claude", ".claude/*", ".claude-obsidian.json", ".github", ".github/*",
     "Guide/18 Distribution Checklist.md",
     ".git", ".git/*", ".vault-meta", ".vault-meta/*", ".raw", ".raw/*", ".trash", ".trash/*",
-    ".claude/settings.local.json", ".mcp.json", ".obsidian/workspace*.json", ".obsidian/graph.json",
+    ".claude/settings.local.json", ".mcp.json", ".agents", ".agents/*", ".obsidian/workspace*.json", ".obsidian/graph.json",
     ".obsidian/plugins/agent-client/sessions", ".obsidian/plugins/agent-client/sessions/*",
     ".obsidian/plugins/*/data.json.bak", "Meta/Agent Chats", "Meta/Agent Chats/*", "Agent Client", "Agent Client/*",
     "scripts/template", "scripts/template/*", "build", "build/*",

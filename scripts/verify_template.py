@@ -22,7 +22,7 @@ def main():
     def check(name, ok, detail=""):
         results.append((name, bool(ok), detail))
     # Reject machine-local input before loading document contents or diagnostics.
-    local_markers = sum(os.path.exists(os.path.join(root, p)) for p in (".vault-meta", ".mcp.json", ".claude/settings.local.json"))
+    local_markers = sum(os.path.exists(os.path.join(root, p)) for p in (".vault-meta", ".mcp.json", ".agents", ".claude/settings.local.json"))
     settings_risk = False
     for plugin in ("obsidian-local-rest-api", "agent-client"):
         p = os.path.join(root, ".obsidian/plugins", plugin, "data.json")
@@ -154,7 +154,7 @@ def main():
     for rel, t in texts.items():
         if rel.startswith("01 Journal/Weekly/"):
             m = re.search(r"^week:\s*(\S+)", t, re.M); check("weekly note week property matches name: %s" % rel, m and m.group(1) == os.path.basename(rel)[:-3])
-    for bad in ["wiki/concepts", "wiki/sources", "wiki/entities", "wiki/questions", ".vault-meta", ".raw", ".mcp.json", ".claude/settings.local.json", ".obsidian/plugins/agent-client/sessions", "Untitled.canvas", "08 Tasks/Untitled.base", "Guide/18 Distribution Checklist.md"]:
+    for bad in ["wiki/concepts", "wiki/sources", "wiki/entities", "wiki/questions", ".vault-meta", ".raw", ".mcp.json", ".agents", ".claude/settings.local.json", ".obsidian/plugins/agent-client/sessions", "Untitled.canvas", "08 Tasks/Untitled.base", "Guide/18 Distribution Checklist.md"]:
         check("absent: %s" % bad, not exists(bad))
     for led in ["wiki/meta/ledgers/source-ledger.json", "wiki/meta/ledgers/claim-ledger.json"]:
         d = load(led); check("ledger empty: %s" % led, d is not None and not (d.get("sources") or d.get("claims")))

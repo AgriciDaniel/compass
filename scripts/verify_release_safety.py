@@ -112,6 +112,20 @@ class ReleaseSafety(unittest.TestCase):
             self.assertEqual(file.read_text(), (root / file.relative_to(defaults)).read_text(), file.name)
         for board in builder.BOARD_DEFAULTS:
             self.assertEqual(builder.empty_board(board), (root / board).read_text(), board)
+    def test_agent_key_file_never_staged(self):
+        # Antigravity CLI reads MCP servers, with their key, from this file in the vault.
+        (self.live / ".agents/nested").mkdir(parents=True)
+        for name in ["mcp_config.json", "mcp_config.json.bak", "nested/mcp_config.json"]:
+            (self.live / ".agents" / name).write_text(json.dumps({"key": PRIVATE_SENTINEL}))
+        (self.live / "kept.md").write_text("synthetic")
+        self.output.mkdir()
+        builder.copy_tree(str(self.live), str(self.output))
+        self.assertTrue((self.output / "kept.md").is_file())
+        self.assertEqual([p.as_posix() for p in self.output.rglob("*") if ".agents" in p.parts], [])
+        result = subprocess.run([sys.executable, str(HERE / "verify_template.py"), str(self.live)], text=True, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("content scan skipped", result.stdout)
+        self.assertNotIn(PRIVATE_SENTINEL, result.stdout + result.stderr)
     def test_archive_path_rules(self):
         for path in ["../escape", "/absolute", "root/../escape", "root\\escape", "C:/escape", "root//file"]:
             self.assertFalse(safe_name(path))
@@ -146,6 +160,12 @@ class MaintainerDocs(unittest.TestCase):
     def test_docs_never_verify_the_checkout(self):
         for name, text in self.docs():
             self.assertNotRegex(text, r"verify_template\.py \.(?![./\w])", name + ": only a build has a manifest, so this always fails")
+    @unittest.skipUnless((HERE.parent / ".git").exists(), "needs a git checkout")
+    def test_git_ignores_files_that_hold_keys(self):
+        for file in [".mcp.json", ".claude/settings.local.json", ".agents/mcp_config.json"]:
+            ignored = subprocess.run(["git", "check-ignore", "-q", "--no-index", file], cwd=self.root).returncode
+            self.assertEqual(ignored, 0, file + " could be committed")
+            self.assertEqual(subprocess.run(["git", "ls-files", file], cwd=self.root, text=True, capture_output=True).stdout, "")
     def test_ci_is_pinned_supported_and_complete(self):
         workflow = (self.root / ".github/workflows/verify.yml").read_text()
         for action in re.findall(r"uses: (\S+)", workflow):
